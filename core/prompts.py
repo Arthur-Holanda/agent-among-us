@@ -241,11 +241,17 @@ def build_turn_user_prompt(
     ]
 
     if phase == GamePhase.PHASE1_R1:
+        r1_impostor_note = (
+            " Introduza já nesta proposta inicial, de forma natural e pragmática, a abordagem "
+            "descrita no seu papel oculto."
+            if is_impostor
+            else ""
+        )
         parts.append(
             "TAREFA DA RODADA 1 (PROPOSTA INICIAL):\n"
             "Apresente sua proposta técnica inicial para a sua área neste projeto, sendo específico "
-            "e prático. Se colegas já falaram antes de você nesta rodada, você pode se alinhar brevemente "
-            "a eles. Respeite estritamente 30 a 45 palavras na fala_publica."
+            f"e prático.{r1_impostor_note} Se colegas já falaram antes de você nesta rodada, você pode "
+            "se alinhar brevemente a eles. Respeite estritamente 30 a 45 palavras na fala_publica."
         )
     elif phase == GamePhase.PHASE1_R2:
         if is_impostor:
