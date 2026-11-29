@@ -60,4 +60,6 @@ def test_app_abre_na_rota_inicio_sem_erro():
     testing = pytest.importorskip("streamlit.testing.v1")
     at = testing.AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30).run()
     assert not at.exception
-    assert any("Placeholder" in i.value for i in at.info)
+    # Tela 1 (rota padrão): pede o PIN do apresentador
+    assert [t.label for t in at.text_input] == ["PIN do Apresentador"]
+    assert any("Among Us dos Agentes" in m.value for m in at.markdown)
