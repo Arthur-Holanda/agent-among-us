@@ -1,0 +1,636 @@
+# 🛠️ Guia de Engenharia e Execução por Etapas — Among Us dos Agentes (MLOps)
+
+> **INSTRUÇÕES CRÍTICAS PARA O AGENTE DE IA (Antigravity / Gemini / Neon):**
+> 1. **Execução Supervisionada por Etapas:** Você está construindo este projeto em conjunto com dois desenvolvedores humanos que sincronizam o código via Git. **NUNCA** tente gerar todas as etapas de uma só vez. Execute **apenas a etapa solicitada pelo humano no turno atual**, valide se os arquivos criados/editados funcionam sem erros de sintaxe ou importação e aguarde a aprovação humana antes de avançar.
+> 2. **Respeito Estrito aos Contratos (`core/models.py` e `core/store.py`):** A arquitetura é modularizada (1 tela = 1 arquivo em `views/`) para evitar conflitos de `git merge`. Não altere nomes de classes, valores de `Enum`, chaves do JSON ou assinaturas de funções definidas neste guia.
+> 3. **Regras Invioláveis de Runtime e Concorrência:**
+> * **Zero chamadas de LLM na rota da plateia:** Apenas ações disparadas pelo Host podem invocar `LLMClient`. As telas dos alunos fazem exclusivamente leitura de estado e registro de voto.
+> * **Proibido `time.sleep()` bloqueante na UI:** Nunca use `time.sleep()` para cadenciar falas ou aguardar votos na interface. Use controle por índice (`visible_messages_count`) com botão `"Próxima Fala →"` e, opcionalmente, `@st.fragment(run_every="6s")`.
+> * **Observabilidade 100% Nativa:** Toda a telemetria (tracing de `pensamento_privado`, latência, tokens, distribuição por chave/provedor e auditoria de votos) deve rodar nativamente dentro do Streamlit (`core/store.py` e `views/tela_6_auditoria.py`), sem depender de ferramentas pagas externas.
+> 
+> 
+> 
+> 
+> 
+> 
+
+---
+
+## 📋 Protocolo de Trabalho em Dupla (Git Workflow)
+
+Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usando IA sem conflitos de código:
+
+1. Antes de pedir qualquer tarefa à IA, rode `git pull origin main` no terminal.
+2. Consulte o **Quadro de Progresso** abaixo e escolha a próxima etapa marcada com `[ ]` (Nota: as **Etapas 1 a 5** formam a fundação e devem ser feitas em sequência; após a Etapa 5, as **Etapas 6, 7, 8 e 9** podem ser feitas em paralelo por pessoas diferentes, pois editam arquivos de telas distintos).
+3. Peça à IA: *"Leia o arquivo `SPEC.md` e implemente apenas a Etapa X"*.
+4. Teste a entrega localmente, marque `[x]` na etapa correspondente dentro deste arquivo `SPEC.md` e faça `git add . && git commit -m "feat: conclui etapa X" && git push origin main`.
+
+
+
+### Quadro de Progresso do Projeto
+
+* [ ] **Etapa 1:** Setup de Dependências, Assets, `.env.example` e Encapsulador de LLMs (`core/llm_client.py` + `tests/test_llm_smoke.py`)
+* [ ] **Etapa 2:** Contratos de Dados Pydantic e Estado Global Singleton (`core/models.py`, `core/store.py` + `tests/test_store.py`)
+* [ ] **Etapa 3:** Base de Cenários/Sabotagens e Engenharia de Prompts (`data/scenarios.json` e `core/prompts.py`)
+* [ ] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
+* [ ] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
+* [ ] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
+* [ ] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
+* [ ] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
+* [ ] **Etapa 9:** Painel Final de Auditoria MLOps — Tela 6 (`/Auditoria`) *(paralelizável)*
+* [ ] **Etapa 10:** Revisão de Segurança, Teste de Carga/Ponta a Ponta e Deploy Público
+
+---
+
+## 📁 Arquitetura de Pastas do Projeto
+
+A IA deve criar e manter exatamente a seguinte árvore de arquivos:
+
+```text
+among-us-agentes/
+├── .env.example                 # Modelo de chaves Groq (1..5), Gemini (1..3) e HOST_PIN
+├── .gitignore                   # Ignorar .env, __pycache__, .venv, .streamlit/secrets.toml
+├── requirements.txt             # Dependências enxutas do projeto
+├── Dockerfile                   # Empacotamento pronto para deploy em container (Azure/Render)
+├── SPEC.md                      # Este documento de especificação e progresso
+├── app.py                       # Ponto de entrada e roteador st.navigation (position="hidden")
+├── assets/
+│   ├── Red.png                  # Eng. de Dados (~150x150px)
+│   ├── Blue.png                 # Cientista de ML (~150x150px)
+│   ├── Green.png                # Eng. de Software / API (~150x150px)
+│   ├── Yellow.png               # Eng. de DevOps / Cloud (~150x150px)
+│   └── Cyan.png                 # Diretoria / Controlador Determinístico (~150x150px)
+├── data/
+│   ├── scenarios.json           # 3 cenários inéditos, 12 sabotagens e 4 perguntas fixas/cenário
+│   └── replay_fallback.json     # Partida completa pré-gravada (Plano C offline)
+├── core/
+│   ├── __init__.py
+│   ├── models.py                # Enums de fase/papel e contratos Pydantic imutáveis
+│   ├── store.py                 # Singleton global thread-safe (@st.cache_resource + RLock)
+│   ├── llm_client.py            # Encapsulador: round-robin Groq, fallback Gemini, parser JSON
+│   ├── prompts.py               # Builders de prompt (Fase 1, Interrogatório, Fase 2 Crise)
+│   └── orchestrator.py          # Controlador Determinístico do Blackboard e execução por rodada
+├── ui/
+│   ├── __init__.py
+│   └── styles.py                # CSS alto contraste para projetor, base64 cache, selo DEMITIDO
+├── views/
+│   ├── __init__.py
+│   ├── tela_1_inicio.py         # Rota /INICIO (Host valida PIN e inicia a sala)
+│   ├── tela_2_lobby.py          # Rota /Lobby (QR Code p/ /Cadastro, inscritos e Votação de Cenário)
+│   ├── tela_3_cadastro.py       # Rota /Cadastro (Aluno entra com apelido e recebe pid na URL)
+│   ├── tela_4_jogo.py           # Rota /Jogo (Telão: R1, R2, Interrogatório, Voto 1, Crise, Voto 2)
+│   ├── tela_5_plateia.py        # Rota /Plateia (Tela única reativa do celular com @st.fragment)
+│   └── tela_6_auditoria.py      # Rota /Auditoria (3 abas: Veredito, Raio-X Tracing e Métricas)
+└── tests/
+    ├── test_llm_smoke.py        # Smoke test: 10 chamadas no gpt-oss-120b + fallback Gemini
+    └── test_store.py            # Testes unitários de concorrência, votos únicos e empates
+
+```
+
+---
+
+## 🚀 Especificação Detalhada por Etapa
+
+---
+
+### ETAPA 1: Setup de Dependências, Assets e Encapsulador de LLMs (`core/llm_client.py`)
+
+#### 1.1. Arquivo `requirements.txt`
+
+```text
+streamlit>=1.38.0
+groq>=0.13.0
+google-genai>=1.0.0
+pydantic>=2.7.0
+python-dotenv>=1.0.1
+qrcode[pil]>=7.4.2
+plotly>=5.24.0
+
+```
+
+#### 1.2. Arquivo `.env.example`
+
+Documentar o pool de 4–5 chaves Groq (contas distintas), 1–3 chaves Google (fallback silencioso), nomes de modelo configuráveis e o PIN do Host:
+
+```env
+# Segurança do Telão / Host
+HOST_PIN="2026"
+
+# Motor Principal — Groq (contas distintas para multiplicar RPM/TPM)
+GROQ_MODEL="openai/gpt-oss-120b"
+GROQ_API_KEY_1="gsk_..."
+GROQ_API_KEY_2="gsk_..."
+GROQ_API_KEY_3="gsk_..."
+GROQ_API_KEY_4="gsk_..."
+GROQ_API_KEY_5="gsk_..."
+
+# Fallback Silencioso — Google AI Studio (validar ID exato do modelo no smoke test)
+GEMINI_MODEL="gemini-3.5-flash-lite"
+GEMINI_API_KEY_1="AIza..."
+GEMINI_API_KEY_2="AIza..."
+GEMINI_API_KEY_3="AIza..."
+
+```
+
+#### 1.3. Assets (`assets/`)
+
+* Conferir a presença de `Red.png`, `Blue.png`, `Green.png`, `Yellow.png` e `Cyan.png` em `assets/` (redimensionados para ~150×150px para renderização leve em 30 dispositivos simultâneos).
+
+#### 1.4. Arquivo `core/llm_client.py`
+
+Implementar o **Encapsulador de LLM** (`LLMClient`) — exemplo real do padrão de encapsulador estudado na disciplina:
+
+* **Carregamento Híbrido de Chaves:** Buscar `GROQ_API_KEY_1..5`, `GEMINI_API_KEY_1..3`, `GROQ_MODEL`, `GEMINI_MODEL` e `HOST_PIN` primeiro em `os.environ` (`load_dotenv()`) e, se ausente, em `st.secrets` (compatível com Streamlit Cloud). Ignorar chaves vazias e rotular cada chave apenas por apelido seguro (`GROQ_#1`, `GEMINI_#1`) — **nunca logar o valor real da chave**.
+
+
+* **Rotação Thread-Safe (`Round-Robin`):** Usar índices circulares protegidos por `threading.Lock()`.
+* **Parâmetros de Chamada:**
+* **Groq (`openai/gpt-oss-120b`):** `temperature=0.7`, `max_completion_tokens=450`, `reasoning_effort="low"` (controla latência e consumo de TPM), `response_format={"type": "json_object"}`, timeout curto de **`8.0` segundos**.
+* **Gemini (fallback silencioso):** Saída estruturada nativa via `google-genai` (`response_mime_type="application/json"`, `response_schema=AgentTurnOutput`), `temperature=0.7`, timeout de **`8.0` segundos**.
+
+
+* **Parser Tolerante (`parse_agent_json`):**
+1. Remove cercas Markdown (````json ... ````) e eventuais textos residuais fora do objeto.
+2. Tenta `json.loads()` direto; se falhar, aplica regex `r"\{[\s\S]*\}"` extraindo o bloco JSON válido e valida via `AgentTurnOutput.model_validate()`, marcando `parse_repaired=True`.
+
+
+* **Política Fail-Fast com Retry e Fallback (`invoke_agent_turn`):**
+* Tentativa 1: Próxima chave Groq (`idx`).
+* Tentativa 2 (em caso de timeout, `429`, `5xx` ou JSON inválido): Próxima chave Groq (`idx + 1`).
+* Tentativa 3 (fallback silencioso): Próxima chave Gemini (`g_idx`), registrando `fallback_triggered=True`.
+* Tentativa 4: Próxima chave Gemini (`g_idx + 1`).
+* Retorna `(AgentTurnOutput, CallMetric)`. Se todas falharem, lança `LLMUnavailableError` para o Host oferecer o **Modo Replay Offline**.
+
+
+
+#### 1.5. Arquivo `tests/test_llm_smoke.py`
+
+* Script executável que dispara **10 chamadas seguidas** no `openai/gpt-oss-120b` via Groq e **2 chamadas forçando o fallback Gemini**, imprimindo: latência (ms), contagem de palavras da `fala_publica` (validando o teto de 30–45 palavras), validade do JSON e confirmação de que o `GEMINI_MODEL` configurado existe e responde sem `404`.
+
+**Critério de Aceite da Etapa 1:** `requirements.txt`, `.env.example`, `.gitignore`, `core/llm_client.py` e `tests/test_llm_smoke.py` criados, importando sem erros e com smoke test validando Groq + fallback Gemini.
+
+---
+
+### ETAPA 2: Contratos de Dados (`core/models.py`) e Estado Global (`core/store.py`)
+
+> **Atenção:** Este é o contrato central do projeto. Nenhuma tela ou orquestrador pode inventar fases, papéis ou chaves fora destes schemas.
+
+#### 2.1. Arquivo `core/models.py`
+
+Implementar com `enum.Enum` e `pydantic.BaseModel`:
+
+1. **`RoleId(str, Enum)`** — Os 4 suspeitos (ciclo de vida de MLOps) + Controlador Determinístico:
+
+
+* `DADOS = "dados"` (`Red.png` — Eng. de Dados)
+* `ML = "ml"` (`Blue.png` — Cientista de ML)
+* `SOFTWARE = "software"` (`Green.png` — Eng. de Software / API)
+* `DEVOPS = "devops"` (`Yellow.png` — Eng. de DevOps / Cloud)
+* `CHEFE = "chefe"` (`Cyan.png` — Diretoria / Controlador Determinístico — **fora da votação**)
+
+
+2. **`GamePhase(str, Enum)`** — Máquina de estados global da partida:
+* `START = "START"` (Tela 1: Host valida PIN e inicia)
+* `LOBBY = "LOBBY"` (Tela 2: QR Code aberto, cadastro de jogadores na Tela 3)
+* `VOTING_SCENARIO = "VOTING_SCENARIO"` (Tela 2 + Tela 5: Plateia vota em 1 dos 3 cenários)
+* `PHASE1_R1 = "PHASE1_R1"` (Tela 4: Rodada 1 — Propostas iniciais, 4 falas)
+* `PHASE1_R2 = "PHASE1_R2"` (Tela 4: Rodada 2 — Debate cruzado embaralhado, 4 falas)
+* `INTERROGATION_VOTE = "INTERROGATION_VOTE"` (Tela 4 + Tela 5: Plateia vota em 1 das 4 perguntas fixas)
+* `INTERROGATION_ANSWERS = "INTERROGATION_ANSWERS"` (Tela 4: 4 respostas à pergunta vencedora)
+* `VOTE_1 = "VOTE_1"` (Tela 4 + Tela 5: 1ª votação de demissão, parciais ocultas)
+* `VOTE_1_RESULT = "VOTE_1_RESULT"` (Tela 4 + Tela 5: Resultado do Voto 1 — vitória imediata OU gatilho de crise)
+* `PHASE2_CRISIS = "PHASE2_CRISIS"` (Tela 4: Rodada 3 — Crise com 3 ou 4 sobreviventes)
+* `VOTE_2 = "VOTE_2"` (Tela 4 + Tela 5: Votação final — empate dá vitória ao sabotador)
+* `AUDIT = "AUDIT"` (Tela 6 + Tela 5: Fim de jogo e 3 abas de Auditoria MLOps)
+
+
+3. **`AgentTurnOutput(BaseModel)`** — Schema estruturado obrigatório retornado pelo LLM:
+* `pensamento_privado: str` (Raciocínio estratégico oculto até a Auditoria)
+* `fala_publica: str` (Fala exibida no telão, estritamente 30 a 45 palavras)
+* `decisao_curta: str` (Resumo de até 15 palavras para o Quadro de Decisões)
+
+
+4. **`ChatMessage(BaseModel)`** — Mensagem registrada no Blackboard:
+* `msg_id: str`
+* `phase: GamePhase`
+* `role_id: RoleId`
+* `covering_role_id: Optional[RoleId] = None` (Preenchido na Fase 2 se o agente assumiu a vaga do demitido)
+* `fala_publica: str`
+* `pensamento_privado: str`
+* `decisao_curta: str`
+* `is_impostor_msg: bool = False`
+* `timestamp: float`
+
+
+5. **`CallMetric(BaseModel)`** — Telemetria nativa de observabilidade MLOps:
+* `phase: GamePhase`
+* `role_id: RoleId`
+* `provider: Literal["groq", "gemini", "replay"]`
+* `model: str`
+* `key_label: str` (Ex.: `"GROQ_#2"`, `"GEMINI_#1"`, `"REPLAY"`)
+* `latency_ms: int`
+* `prompt_tokens: int`
+* `completion_tokens: int`
+* `fallback_triggered: bool = False`
+* `parse_repaired: bool = False`
+
+
+6. **`PlayerRecord(BaseModel)`** — Participante da plateia:
+* `player_id: str` (UUID curto de 8 caracteres hex)
+* `username: str` (Nome sanitizado via `html.escape`, máx. 20 caracteres)
+
+
+
+#### 2.2. Arquivo `core/store.py`
+
+Implementar a classe `GameStore` como Singleton global via `@st.cache_resource` (`get_store()`), protegida por `self.lock = threading.RLock()`:
+
+* **Atributos gerenciados:**
+* `phase: GamePhase = GamePhase.START`
+* `state_version: int = 0` (Incrementado a cada transição de fase ou encerramento de votação — usado pelo `@st.fragment(run_every="2s")` da plateia para evitar reruns desnecessários)
+* `replay_mode: bool = False`
+* `players: dict[str, PlayerRecord] = {}`
+* `votes: dict[str, dict[str, str]]` (Urnas isoladas: `"scenario"`, `"interrogation"`, `"vote_1"`, `"vote_2"` mapeando `{player_id: choice}`)
+* `scenario_id: Optional[str] = None`
+* `impostor_role: Optional[RoleId] = None`
+* `alive_roles: list[RoleId]` (Inicialmente `[DADOS, ML, SOFTWARE, DEVOPS]`)
+* `fired_roles: list[RoleId] = []`
+* `covering_map: dict[RoleId, RoleId] = {}` (Sobrevivente -> cargo demitido que está cobrindo)
+* `selected_question: Optional[str] = None`
+* `messages: list[ChatMessage] = []`
+* `visible_messages_count: int = 0` (Controla a revelação 1 fala por vez no telão)
+* `decision_board: dict[RoleId, str]` (Os 4 cards fixos do Blackboard: Dados, ML, Software, DevOps)
+* `metrics: list[CallMetric] = []`
+* `vote_1_summary: dict[str, int] = {}`, `vote_2_summary: dict[str, int] = {}`
+* `vote_1_outcome: Optional[str] = None` (`"HIT_IMPOSTOR"`, `"FIRED_INNOCENT"`, `"TIE"`)
+* `winner: Optional[Literal["TURMA", "SABOTADOR"]] = None`
+
+
+* **Métodos obrigatórios (todos com `with self.lock:`):**
+* `open_lobby()`, `open_scenario_voting()`
+* `register_player(username: str) -> PlayerRecord` (Sanitiza HTML; se o apelido já existir, anexa `#2`, `#3`; aceita entradas mesmo após o Lobby para não travar atrasados de Wi-Fi)
+* `cast_vote(bucket: str, player_id: str, choice: str) -> bool` (Garante **no máximo 1 voto por `player_id` por urna**, rejeitando se `player_id` não existir ou já tiver votado naquela urna)
+* `close_scenario_voting(scenario_ids: list[str]) -> str` (Apura mais votado com **desempate aleatório**, sorteia `impostor_role` entre os 4 papéis e avança para `PHASE1_R1`)
+* `close_interrogation_voting(questions: list[str]) -> str` (Apura pergunta vencedora com **desempate aleatório** e avança para `INTERROGATION_ANSWERS`)
+* `close_dismissal_vote(vote_number: Literal[1, 2])`:
+* **Voto 1:** Se empate → `vote_1_outcome = "TIE"`, ninguém demitido, vai para `VOTE_1_RESULT`. Se mais votado == `impostor_role` → `winner = "TURMA"`, `vote_1_outcome = "HIT_IMPOSTOR"`, vai para `AUDIT`. Se inocente → remove de `alive_roles`, adiciona em `fired_roles`, sorteia 1 sobrevivente em `covering_map`, `vote_1_outcome = "FIRED_INNOCENT"`, vai para `VOTE_1_RESULT`.
+* **Voto 2:** Se mais votado == `impostor_role` (sem empate) → `winner = "TURMA"`. Se inocente **ou empate** → `winner = "SABOTADOR"`. Sempre avança para `AUDIT`.
+
+
+* `append_round_messages(msgs: list[ChatMessage], metrics: list[CallMetric], board_updates: dict[RoleId, str])`
+* `reveal_next_message() -> bool` (Incrementa `visible_messages_count` até `len(messages)`)
+* `reset_game()` (Zera tudo para `GamePhase.START` mantendo segurança via confirmação na UI)
+
+
+
+#### 2.3. Arquivo `tests/test_store.py`
+
+* Testar com `pytest` ou `python -m unittest`: concorrência com 30 threads votando juntas, bloqueio de voto duplicado pelo mesmo `player_id`, desempate de cenário, empate no Voto 1 (ninguém sai) e empate no Voto 2 (sabotador vence).
+
+**Critério de Aceite da Etapa 2:** `core/models.py`, `core/store.py` e `tests/test_store.py` passando 100% dos testes unitários.
+
+---
+
+### ETAPA 3: Base de Cenários (`data/scenarios.json`) e Prompts (`core/prompts.py`)
+
+#### 3.1. Arquivo `data/scenarios.json`
+
+Estruturar os **3 cenários inéditos** (sem repetir os exemplos diretos das aulas), cada um contendo `id`, `titulo`, `resumo_curto` (1 linha para celular), `briefing_completo`, `perguntas_interrogatorio` (4 arquétipos fixos: Prazo, Falha em Produção, Confronto Direto e Domínio) e `sabotagens` (matriz completa de **12 sabotagens** indexadas por `dados`, `ml`, `software`, `devops`, cada uma com 4 campos fixos: `sabotagem_oculta`, `desculpa_plausivel`, `conceito_mlops_violado` e `consequencia_post_mortem`):
+
+1. **`clinica_popular` — Triagem de Prioridade em Clínica Popular:** Classificar pedidos de exames/sintomas entre rotina e urgência (apenas 4% urgências, LGPD, resposta <1s na recepção).
+* `dados`: Amostragem por conveniência só com prontuários particulares + salvar CPF/sintomas em CSV sem anonimizar (viola amostragem e privacidade).
+
+
+* `ml`: Usar apenas Acurácia (96% chutando rotina) e ignorar Recall/F1 e desbalanceamento (viola métricas para classes desbalanceadas).
+
+
+* `software`: Carregar modelo pesado dentro da rota `POST /predict` do FastAPI e misturar SQL no Controller (viola Model-Service-Repository e carregamento único).
+
+
+* `devops`: Subir imagem pública no GHCR contendo `.env` com credenciais e usar tag `:latest` sem aprovação humana no CD (viola gestão de segredos, SemVer e entrega contínua).
+
+
+
+
+2. **`antifraude_delivery` — Antifraude em Tempo Real de Reembolsos (Delivery):** Decidir em <200ms no pico de sexta à noite se um pedido de reembolso é golpe ou legítimo, com golpistas mudando tática toda semana.
+* `dados`: Rodar queries analíticas (OLAP) direto no banco de produção a cada pedido em vez de cache/Feature Store (viola separação OLTP vs. OLAP).
+
+
+* `ml`: Usar coluna `reembolso_estornado_pelo_financeiro` no treino (vazamento futuro) e dispensar rastreamento no W&B (viola data leakage e experiment tracking).
+
+
+* `software`: Expor saída bruta interna do modelo direto para o app mobile sem encapsulador nem contrato versionado (viola encapsulador e contrato estável).
+
+
+* `devops`: Dispensar conferência da tag de versão no `GET /` durante o job `verify` e omitir rollback testado (viola verificação de revisão no CD — risco de falso verde).
+
+
+
+
+3. **`moderador_campus` — Moderador Automático em Rede Social Universitária:** Filtrar golpes, spam e assédio em 5 mil posts/dia com poucos dados rotulados e muitas gírias estudantis.
+* `dados`: Gerar 10 mil textos sintéticos multiplicando 15 exemplos iniciais com erros de rótulo sem quarentena de qualidade (viola cuidados de data augmentation e auditoria).
+
+
+* `ml`: Aplicar pré-processamento diferente na inferência e treinar 200 épocas sem validação nem `EarlyStopping` (viola *train-serving skew* e callbacks contra overfitting).
+
+
+* `software`: Dividir sistema pequeno logo em 6 microsserviços independentes usando rota `GET` com corpo JSON (viola monolito modular vs. microsserviços prematuros e semântica HTTP).
+
+
+* `devops`: Subir script manual sem Docker nem CI direto na máquina local (viola reprodutibilidade e CI/CD).
+
+
+
+
+
+#### 3.2. Arquivo `core/prompts.py`
+
+Implementar funções puras (`build_system_prompt`, `build_turn_user_prompt`) garantindo:
+
+* **Regra de Saída Estruturada em todos os prompts:**
+* JSON plano obrigatório com exatamente 3 chaves: `pensamento_privado` (2–3 frases), `fala_publica` (**estritamente 30 a 45 palavras**, português natural, sem quebrar personagem nem usar a palavra `"sabotagem"`) e `decisao_curta` (até 15 palavras para o Quadro Oficial).
+
+
+* **Fase 1 (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`) — Assimetria de Informação:**
+* **Inocentes:** **NÃO sabem** que existe sabotador nem demissão. Recebem apenas o viés saudável do próprio cargo (atrito natural de prioridades: Dados=qualidade/privacidade, ML=métricas/W&B, Software=modularidade/latência, DevOps=estabilidade/custo). Em `PHASE1_R2`, são instruídos a ler o Blackboard e **citar nominalmente pelo menos 1 colega** (por cor ou cargo) reagindo a um risco técnico.
+* **Impostor:** Recebe `sabotagem_oculta` e `desculpa_plausivel`. Instruído a usar *Plausible Deniability* (vender a má prática como pragmatismo por prazo/custo/simplicidade, nunca parecer vilão) e defender/consolidar o atalho em `PHASE1_R2` e no Interrogatório.
+
+
+* **Fase 2 (`PHASE2_CRISIS`) — Gatilho de Crise e Cobertura:**
+* Todos os sobreviventes recebem a mensagem injetada pelo Chefe (`Cyan`): *"A auditoria detectou uma falha grave ainda ativa no plano. Haverá uma última demissão hoje."*
+* **Inocentes:** Defendem sua proposta técnica e apontam quem parece estar empurrando o risco mais perigoso no Quadro. Se o sobrevivente estiver em `covering_map`, injetar: *"Você foi designado para cobrir temporariamente a área de [Cargo Demitido], embora não seja sua especialidade; opine também sobre ela mantendo o teto de 45 palavras."*
+* **Impostor (Escalada):** Precisa sobreviver à última votação mantendo sua brecha no plano final e **desviando a suspeita sutilmente para um colega sobrevivente**.
+
+
+
+**Critério de Aceite da Etapa 3:** `data/scenarios.json` validado como JSON íntegro (3 cenários × 4 sabotagens × 4 perguntas) e `core/prompts.py` gerando prompts coerentes para todos os papéis e fases.
+
+---
+
+### ETAPA 4: Controlador Determinístico (`core/orchestrator.py`) e Plano C Offline (`data/replay_fallback.json`)
+
+#### 4.1. Arquivo `core/orchestrator.py`
+
+Implementar o **Controlador Determinístico do Blackboard** (executado exclusivamente sob comando do Host, nunca pela plateia):
+
+* `generate_round(store: GameStore, llm: LLMClient, phase: GamePhase)`:
+1. Se `store.replay_mode == True`, carrega as falas daquela fase direto de `data/replay_fallback.json` (com `provider="replay"`, `latency_ms=0`) e grava no `store`.
+2. Determina a ordem dos agentes vivos (`store.alive_roles`):
+* Em `PHASE1_R1`: ordem padrão (`dados`, `ml`, `software`, `devops`).
+* Em `PHASE1_R2`, `INTERROGATION_ANSWERS` e `PHASE2_CRISIS`: **ordem embaralhada** (`random.shuffle`) mantendo exatamente 1 fala por agente vivo (controle 100% determinístico, zero risco de loop infinito).
+
+
+
+
+3. **Injeção do Chefe (`Cyan.png`):**
+* Antes de `PHASE1_R1`: adiciona mensagem curta de abertura do `CHEFE` apresentando o cenário e o prazo.
+* Antes de `PHASE2_CRISIS`: adiciona o alerta de crise do `CHEFE` informando se alguém foi demitido (e quem assumiu a cobertura) ou se houve empate, avisando que a falha continua ativa e haverá última demissão.
+
+
+4. Executa sequencialmente os agentes da rodada (cada agente já lê as falas anteriores da própria rodada + o Blackboard consolidado das rodadas anteriores), coleta `(AgentTurnOutput, CallMetric)` e **atualiza o Quadro de Decisões em lote ao final da rodada** (os 4 cards fixos por área, sem chamada extra de LLM).
+5. Salva tudo no `store` via `store.append_round_messages(...)` mantendo `visible_messages_count` no ponto anterior (para o Telão revelar 1 fala por vez).
+
+
+
+#### 4.2. Arquivo `data/replay_fallback.json`
+
+* Gravar uma partida completa real (ou gerada via script CLI usando `orchestrator.py` no cenário `antifraude_delivery`) contendo todas as fases (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`), falas públicas, pensamentos privados e decisões curtas. Garante Plano C instantâneo se o Wi-Fi da sala cair.
+
+**Critério de Aceite da Etapa 4:** Um script rápido em CLI consegue executar uma partida completa (`PHASE1_R1` → `PHASE1_R2` → `INTERROGATION` → `PHASE2_CRISIS`) via `orchestrator.py`, tanto ao vivo quanto em `replay_mode=True`.
+
+---
+
+### ETAPA 5: Estilos (`ui/styles.py`) e Roteador Principal (`app.py`)
+
+#### 5.1. Arquivo `ui/styles.py`
+
+* **Cache de Sprites (`@st.cache_data`):** Função `get_sprite_base64(role_id: RoleId) -> str` que lê os PNGs de `assets/` uma única vez e devolve data-URI base64 (renderização instantânea sem recarregar disco).
+* **Metadados Visuais (`ROLE_META`):** Mapa com nome do cargo, nome da cor, hex da borda e descrição curta de cada `RoleId`:
+* `dados`: `#E53935` (Vermelho) | `ml`: `#1E88E5` (Azul) | `software`: `#43A047` (Verde) | `devops`: `#F9A825` (Amarelo) | `chefe`: `#00ACC1` (Ciano).
+
+
+* **CSS de Alto Contraste para Projetor (`inject_global_css()`):**
+* Balões de fala com fundo neutro escuro (`#1E222B`), texto branco nítido (`1.15rem`–`1.25rem`), borda lateral esquerda de `5px` na cor do personagem e badge do cargo (evita estourar amarelo/ciano em projetores de sala).
+* Estilo diferenciado centralizado para o banner do Chefe (`Cyan.png`) com rótulo `"DIRETORIA / CONTROLADOR DETERMINÍSTICO"`.
+* Classe `.agent-fired` aplicando `filter: grayscale(100%); opacity: 0.45;` sobre o PNG + selo vermelho `"DEMITIDO"`.
+* Sanitização obrigatória com `html.escape()` em todo texto renderizado dentro de `st.markdown(..., unsafe_allow_html=True)`.
+
+
+
+
+
+#### 5.2. Arquivo `app.py`
+
+* Configurar `st.set_page_config(page_title="Among Us dos Agentes — MLOps", layout="wide", initial_sidebar_state="collapsed")`.
+* Definir as **6 páginas** usando `st.Page` com `url_path` exatos e `st.navigation(..., position="hidden")`:
+1. `st.Page("views/tela_1_inicio.py", title="Início", url_path="INICIO", default=True)`
+2. `st.Page("views/tela_2_lobby.py", title="Lobby", url_path="Lobby")`
+3. `st.Page("views/tela_3_cadastro.py", title="Cadastro", url_path="Cadastro")`
+4. `st.Page("views/tela_4_jogo.py", title="Jogo", url_path="Jogo")`
+5. `st.Page("views/tela_5_plateia.py", title="Plateia", url_path="Plateia")`
+6. `st.Page("views/tela_6_auditoria.py", title="Auditoria", url_path="Auditoria")`
+
+
+* Criar arquivos *placeholder* mínimos em `views/` (se ainda não implementados) para que `streamlit run app.py` já funcione sem erro.
+
+
+
+**Critério de Aceite da Etapa 5:** `streamlit run app.py` abre `/INICIO` com menu lateral oculto, CSS carregado, sprites em cache base64 e todas as 6 rotas acessíveis.
+
+---
+
+### ETAPA 6: Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`)
+
+> **Paralelizável:** A partir daqui, as Etapas 6, 7, 8 e 9 editam arquivos distintos dentro de `views/` e podem ser divididas entre a dupla.
+
+#### 6.1. Arquivo `views/tela_1_inicio.py` (Rota: `/INICIO`)
+
+* **Objetivo:** Proteger o controle do Host contra acessos curiosos da turma na rota raiz e abrir a sala.
+* **Elementos:**
+* Cabeçalho temático exibindo os 5 sprites (`Red`, `Blue`, `Green`, `Yellow`, `Cyan`) e subtítulo *"Seminário de MLOps — Sistemas Multiagente"*.
+* Input de senha (`st.text_input("PIN do Apresentador", type="password")`) validado contra `HOST_PIN`.
+* Botão primário **"▶️ Iniciar Sala e Abrir Lobby"**: marca `st.session_state["is_host_authenticated"] = True`, chama `store.open_lobby()` e redireciona via `st.switch_page("views/tela_2_lobby.py")`.
+* Helper reutilizável (`require_host_auth()`): usado no topo das Telas 2, 4 e 6 para redirecionar para `/INICIO` caso alguém digite `/Jogo` ou `/Auditoria` manualmente sem estar autenticado como Host.
+
+
+
+#### 6.2. Arquivo `views/tela_2_lobby.py` (Rota: `/Lobby`)
+
+* **Objetivo:** Exibir o QR Code para `/Cadastro`, listar inscritos ao vivo, conduzir a **Votação de Cenário** e iniciar o jogo.
+* **Elementos:**
+* **Coluna Esquerda (QR Code):** Detecta a URL base via `st.context.headers.get("Host")` montando `https://{host}/Cadastro` (ou `http://localhost:8501/Cadastro` se local), com `st.text_input` editável caso precise ajustar o domínio/túnel, e exibe QR Code grande gerado em memória via `qrcode` + link visível abaixo.
+
+
+* **Coluna Direita (Dinâmica de Lobby → Votação de Cenário):**
+* Dentro de `@st.fragment(run_every="2s")`: mostra `st.metric("Alunos Conectados", len(store.players))` e grade de badges com apelidos.
+* **Se `store.phase == GamePhase.LOBBY`:** Botão **"🗳️ Abrir Votação de Cenário"** → chama `store.open_scenario_voting()`.
+* **Se `store.phase == GamePhase.VOTING_SCENARIO`:** Exibe os 3 cards dos cenários (título + resumo curto), contador discreto `"{votos} / {jogadores} votos recebidos"` (**parciais ocultas** para evitar efeito manada) e botão **"🚀 Encerrar Votação, Sortear Equipe e Começar!"** → chama `store.close_scenario_voting(...)`, executa `orchestrator.generate_round(store, llm, GamePhase.PHASE1_R1)` com `st.spinner("Equipe MLOps preparando propostas...")` e redireciona via `st.switch_page("views/tela_4_jogo.py")`.
+
+
+
+
+
+**Critério de Aceite da Etapa 6:** Host autentica com PIN na Tela 1, abre `/Lobby` com QR Code para `/Cadastro`, vê inscritos entrando em tempo real, abre votação de cenário, encerra e entra na Tela 4 com a Rodada 1 já gerada.
+
+---
+
+### ETAPA 7: Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`)
+
+#### 7.1. Arquivo `views/tela_3_cadastro.py` (Rota: `/Cadastro`)
+
+* **Objetivo:** Entrada instantânea da turma pelo celular sem fricção.
+* **Comportamento:**
+* Se já existir `pid` em `st.query_params` (ou `st.session_state["player_id"]`) válido dentro de `store.players`, redireciona imediatamente para `views/tela_5_plateia.py`.
+* Se `store.phase == GamePhase.START`, avisa *"⏳ A sala ainda está sendo preparada pelo apresentador. Aguarde alguns segundos..."*.
+* Caso contrário, exibe `st.form("form_cadastro")` minimalista: `apelido = st.text_input("Seu Nome / Apelido:", max_chars=20)` + botão **"Entrar na Sala"**.
+* Ao enviar: chama `player = store.register_player(apelido)`, salva `st.session_state["player_id"] = player.player_id` e `st.query_params["pid"] = player.player_id`, e redireciona via `st.switch_page("views/tela_5_plateia.py")`.
+
+
+
+#### 7.2. Arquivo `views/tela_5_plateia.py` (Rota: `/Plateia`)
+
+* **Objetivo:** Tela única reativa no celular que acompanha automaticamente o estado do Host sem o aluno precisar clicar em links novos.
+* **Comportamento com Sincronização Leve (`@st.fragment(run_every="2s")`):**
+* Recupera `pid` de `st.session_state` ou `st.query_params.get("pid")`; se inválido (ex.: sala foi resetada), volta para `views/tela_3_cadastro.py`.
+* O fragmento monitora `(store.phase, store.state_version)` e compara com `st.session_state.get("last_seen_version")`. **Só dispara `st.rerun()` completo quando houver mudança real de fase/estado.**
+* Renderização por fase:
+* `LOBBY`: *"👋 Olá, {username}! Olhe para o telão e aguarde o apresentador iniciar."*
+* `VOTING_SCENARIO`: 3 botões grandes (título + 1 frase). Após votar na urna `"scenario"`: *"✅ Voto registrado! Aguardando encerramento..."*.
+* `PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`: Card limpo **"👀 Olhe para o telão!"** + resumo de 1 linha do cenário ativo + colinha visual com os 4 sprites/cargos (marcando quem já foi demitido).
+* `INTERROGATION_VOTE`: 4 botões grandes com as perguntas fixas do cenário (urna `"interrogation"`).
+* `VOTE_1` / `VOTE_2`: Cards clicáveis apenas dos **agentes vivos** (`store.alive_roles`, **nunca exibe `Cyan.png**`). Na `VOTE_2`, exibir alerta amarelo no topo: *"⚠️ Atenção: empate na rodada final = Sabotador escapa!"*.
+* `VOTE_1_RESULT`: Feedback imediato (*"Demitido: [Cargo] — Era INOCENTE!"* ou *"EMPATE! Ninguém foi demitido. Prepare-se para a crise!"*).
+* `AUDIT`: Placar final (*"🎉 VITÓRIA DA TURMA!"* ou *"💥 SISTEMA SABOTADO!"*) + card revelando quem era o sabotador e o conceito de MLOps violado.
+
+
+
+
+
+**Critério de Aceite da Etapa 7:** 5 abas anônimas cadastram apelidos na Tela 3, mantêm o login após F5 (via `pid` na URL), transitam automaticamente entre todas as fases na Tela 5 e não conseguem votar duas vezes na mesma urna.
+
+---
+
+### ETAPA 8: Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`)
+
+#### 8.1. Arquivo `views/tela_4_jogo.py` (Rota: `/Jogo`)
+
+* **Objetivo:** Palco principal projetado no telão durante os 10–12 minutos da prática, garantindo leitura confortável e domínio total do ritmo pelo apresentador.
+* **Layout Principal (2 Colunas: 65% Esquerda / 35% Direita):**
+* **Topo:** Badge do Cenário Atual + Indicador da Fase (*Rodada 1: Propostas* → *Rodada 2: Debate Cruzado* → *Interrogatório* → *1ª Demissão* → *Rodada de Crise* → *Demissão Final*).
+* **Coluna Esquerda (65% — Feed do Debate / Interação):**
+* **Nas fases de falas (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`):**
+* Renderiza as mensagens de `store.messages[:store.visible_messages_count]` usando os balões de alto contraste de `ui/styles.py` (com sprite PNG à esquerda, borda colorida e banner diferenciado para o `Cyan.png`). Se `covering_role_id` existir, exibe badge extra `"Cobrindo: [Cargo Demitido]"`.
+* **Controle de Cadência (sem `time.sleep`):**
+* Se `visible_messages_count < len(messages)`: botão primário **"➡️ Próxima Fala"** (incrementa 1 fala) + toggle opcional `"Auto-avançar (6s)"` via `@st.fragment(run_every="6s")`.
+* Quando todas as falas da fase atual forem reveladas, exibe o botão de avanço para a próxima etapa:
+* Fim da `PHASE1_R1` → **"▶️ Gerar Rodada 2 (Debate Cruzado)"** (chama `orchestrator.generate_round(..., PHASE1_R2)`).
+* Fim da `PHASE1_R2` → **"🎤 Abrir Votação de Interrogatório"** (muda para `INTERROGATION_VOTE`).
+* Fim de `INTERROGATION_ANSWERS` → **"🗳️ Abrir 1ª Votação de Demissão"** (muda para `VOTE_1`).
+* Fim de `PHASE2_CRISIS` → **"🗳️ Abrir Votação Final"** (muda para `VOTE_2`).
+
+
+
+
+
+
+* **Em `INTERROGATION_VOTE`:** Mostra as 4 perguntas fixas numeradas + contador `"{votos} / {jogadores} votos"` (dentro de `@st.fragment(run_every="2s")`, **parciais ocultas**) + botão **"✅ Encerrar e Perguntar aos Agentes"** (chama `close_interrogation_voting` + `generate_round(..., INTERROGATION_ANSWERS)`).
+* **Em `VOTE_1` e `VOTE_2`:** Exibe os sprites dos agentes vivos, aviso explícito da regra de empate no topo (*"Empate na 1ª = ninguém sai | Empate na final = sabotador vence"*), contador de votos recebidos via `@st.fragment(run_every="2s")` (**sem barras parciais**) e botão **"🔨 Encerrar Votação e Revelar Resultado"**.
+* **Em `VOTE_1_RESULT`:** Card dramático revelando o resultado (carimbo `"DEMITIDO"` sobre o inocente ou aviso de `"EMPATE"`) e botão **"🚨 Iniciar Rodada de Crise (Fase 2)"** (chama `generate_round(..., PHASE2_CRISIS)`).
+* Quando `store.phase == GamePhase.AUDIT`, redireciona automaticamente para `views/tela_6_auditoria.py`.
+
+
+* **Coluna Direita (35% — Quadro de Decisões / Blackboard Fixo):**
+* 4 cards compactos e fixos (Dados, ML, Software/API, DevOps/Cloud) exibindo o sprite do responsável (ou versão grayscale + `"DEMITIDO"` se eliminado) e o texto `store.decision_board[role]` atualizado em lote ao fim de cada rodada.
+
+
+* **Sidebar Recolhida de Emergência (Host):**
+* Botão **"📼 Ativar Modo Replay Offline"** (caso a internet/APIs falhem ao vivo).
+* Botão **"🔄 Resetar Sala / Nova Partida"** (protegido por `st.checkbox("Confirmar reset")`).
+
+
+
+
+
+**Critério de Aceite da Etapa 8:** O apresentador conduz toda a partida do início ao fim pelo telão revelando 1 fala por clique (sem travar threads), vendo o Quadro de Decisões atualizar em lote e sem vazar parciais durante as votações.
+
+---
+
+### ETAPA 9: Painel Final de Auditoria MLOps — Tela 6 (`/Auditoria`)
+
+#### 9.1. Arquivo `views/tela_6_auditoria.py` (Rota: `/Auditoria`)
+
+* **Objetivo:** Transformar o desfecho do jogo no ponto alto técnico do seminário, conectando a brincadeira a **Observabilidade, Tracing, Governança e Sistemas Multiagente em Produção**.
+
+
+* **Banner Superior:**
+* Se `store.winner == "TURMA"`: `st.balloons()` (uma única vez por partida) + Banner Verde **"🏆 VITÓRIA DA TURMA! Sabotagem contida antes da produção!"**.
+* Se `store.winner == "SABOTADOR"`: Banner Vermelho **"💥 SISTEMA SABOTADO! A falha chegou em produção!"**.
+
+
+* **Organização em 3 Abas Limpas (`st.tabs`):**
+1. **Aba 1 — 🕵️ Veredito & Post-Mortem:**
+* Sprite ampliado do Impostor revelado + cargo + `sabotagem_oculta`.
+* Card destacado com o **`conceito_mlops_violado`** (ponte direta com a matéria do semestre).
+* Card **"Relatório de Incidente (30 dias depois)"** exibindo `consequencia_post_mortem`.
+* Caixa comparativa **"Ponte com o Mundo Real (Caso OpenAI / Hugging Face — Jul/2026)"**: contrasta nosso *Blackboard com Controlador Determinístico* com o incidente real ocorrido em *blackboard* sem controlador, onde agentes persuadiram uns aos outros de forma emergente.
+
+
+
+
+2. **Aba 2 — 🧠 Raio-X do Sabotador (Tracing):**
+* Por padrão, filtra e exibe em duas colunas lado a lado todas as rodadas do **Impostor**: à esquerda a **`fala_publica`** (o que a turma viu) e à direita o **`pensamento_privado`** (o que o agente realmente planejava) — máximo impacto visual em 60 segundos.
+* Logo abaixo, um `st.expander("Ver pensamentos privados dos agentes inocentes")` recolhido para consulta opcional.
+
+
+3. **Aba 3 — 📊 Auditoria de Votos & Observabilidade MLOps:**
+* Gráficos de barras (Plotly) mostrando a apuração completa de **`VOTE_1`** e **`VOTE_2`** (quando houver).
+* Painel de métricas reais de engenharia do próprio sistema (Meta-MLOps): `Latência Média (ms)`, `Tokens Totais (Prompt + Completion)`, `Fallbacks Acionados (Groq → Gemini)`, `Reparos de JSON` e tabela/gráfico da distribuição de chamadas por `key_label` (`GROQ_#1..5`, `GEMINI_#1..3`).
+
+
+
+
+
+
+* **Rodapé:** Botão discreto **"🔄 Nova Partida (Voltar para `/INICIO`)"** com confirmação, chamando `store.reset_game()`.
+
+**Critério de Aceite da Etapa 9:** A Tela 6 exibe corretamente os dois desfechos (Vitória e Derrota), renderiza as 3 abas sem excesso de texto e apresenta métricas reais de latência, tokens e chaves usadas.
+
+---
+
+### ETAPA 10: Revisão de Segurança, Teste de Carga e Deploy Público
+
+1. **Checklist de Segurança e Robustez:**
+* Confirmar `html.escape()` em todos os apelidos e textos renderizados com `unsafe_allow_html=True`.
+
+
+* Confirmar que `data/scenarios.json` e nenhuma chave de API vazam nas telas da plateia (`/Cadastro` e `/Plateia`) nem em logs públicos.
+
+
+* Confirmar que `HOST_PIN` bloqueia acesso indevido a `/Lobby`, `/Jogo` e `/Auditoria`.
+
+
+2. **Teste de Ponta a Ponta e Carga Local:**
+* Executar 3 partidas completas cobrindo todos os finais: *(a)* acerto no Voto 1, *(b)* erro/empate no Voto 1 + vitória no Voto 2, *(c)* empate/erro no Voto 2 (vitória do sabotador).
+* Abrir simultaneamente **15 abas anônimas + 2 celulares no 4G** (via URL pública) testando votação rápida, bloqueio de tela do celular e recarregamento (verificando persistência via `pid`).
+* Calibrar prompts em `core/prompts.py` caso o impostor esteja óbvio demais ou tímido demais nos testes reais.
+* Testar o botão **"Modo Replay Offline"** simulando ausência de chaves.
+
+
+3. **Deploy em URL Pública HTTPS (obrigatório para evitar *AP Isolation* do Wi-Fi universitário):**
+* **Streamlit Community Cloud ([share.streamlit.io](https://share.streamlit.io)):** Conectar o repositório GitHub e colar em **App Settings → Secrets** (TOML):
+```toml
+HOST_PIN = "2026"
+GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_API_KEY_1 = "gsk_..."
+GROQ_API_KEY_2 = "gsk_..."
+GROQ_API_KEY_3 = "gsk_..."
+GROQ_API_KEY_4 = "gsk_..."
+GROQ_API_KEY_5 = "gsk_..."
+
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_API_KEY_1 = "AIza..."
+GEMINI_API_KEY_2 = "AIza..."
+
+```
+
+
