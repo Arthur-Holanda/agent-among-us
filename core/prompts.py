@@ -1,0 +1,301 @@
+"""Engenharia de Prompts e acesso à base de cenários (`data/scenarios.json`).
+
+Funções puras (`build_system_prompt`, `build_turn_user_prompt`) que garantem:
+- Saída JSON estrita com 3 chaves (`pensamento_privado`, `fala_publica`, `decisao_curta`)
+  e teto de 30 a 45 palavras para leitura confortável no telão.
+- Assimetria real de informação na Fase 1 (inocentes NÃO sabem que existe sabotador).
+- Plausible Deniability calibrada para o Impostor.
+- Gatilho de Crise e regra de Cobertura temporária na Fase 2 (`PHASE2_CRISIS`).
+- Privacidade de tracing: `pensamento_privado` de outros agentes NUNCA entra no prompt.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Optional
+
+from core.models import SUSPECT_ROLES, ChatMessage, GamePhase, RoleId
+
+DEFAULT_SCENARIOS_PATH = Path(__file__).resolve().parents[1] / "data" / "scenarios.json"
+
+CHIEF_CRISIS_ALERT = (
+    "A auditoria detectou uma falha grave ainda ativa no plano. Haverá uma última demissão hoje."
+)
+
+ROLE_PROFILES: dict[RoleId, dict[str, str]] = {
+    RoleId.DADOS: {
+        "cargo": "Eng. de Dados",
+        "cor": "Vermelho",
+        "vies_saudavel": (
+            "Você prioriza qualidade de dados, amostragem representativa, privacidade/LGPD, "
+            "auditoria de rótulos e separação entre banco transacional (OLTP) e analítico (OLAP)."
+        ),
+    },
+    RoleId.ML: {
+        "cargo": "Cientista de ML",
+        "cor": "Azul",
+        "vies_saudavel": (
+            "Você prioriza métricas adequadas ao problema (Recall/F1 em dados desbalanceados), "
+            "prevenção de data leakage e train-serving skew, validação rigorosa e rastreamento "
+            "de experimentos (W&B)."
+        ),
+    },
+    RoleId.SOFTWARE: {
+        "cargo": "Eng. de Software / API",
+        "cor": "Verde",
+        "vies_saudavel": (
+            "Você prioriza arquitetura limpa (Model-Service-Repository ou monolito modular), "
+            "carregamento único do modelo na API, encapsulador com contrato versionado, "
+            "semântica HTTP correta e baixa latência."
+        ),
+    },
+    RoleId.DEVOPS: {
+        "cargo": "Eng. de DevOps / Cloud",
+        "cor": "Amarelo",
+        "vies_saudavel": (
+            "Você prioriza reprodutibilidade com Docker, gestão segura de segredos, "
+            "versionamento semântico (SemVer), CI/CD com verificação pós-deploy e rollback testado."
+        ),
+    },
+    RoleId.CHEFE: {
+        "cargo": "Diretoria / Controlador Determinístico",
+        "cor": "Ciano",
+        "vies_saudavel": "Coordena o Blackboard, prazos e auditoria da equipe.",
+    },
+}
+
+_JSON_FORMAT_CONTRACT = """FORMATO DE SAÍDA OBRIGATÓRIO (JSON PLANO):
+Responda EXCLUSIVAMENTE com um objeto JSON válido contendo exatamente estas 3 chaves de texto:
+{
+  "pensamento_privado": "2 a 3 frases curtas com seu raciocínio estratégico real (oculto da reunião).",
+  "fala_publica": "Sua fala oficial na reunião, em português natural do Brasil, com ESTRITAMENTE 30 a 45 palavras.",
+  "decisao_curta": "Resumo objetivo da sua decisão técnica para o Quadro Oficial, com no máximo 15 palavras."
+}
+Regras rígidas:
+- Não inclua cercas Markdown (```json), comentários ou qualquer texto fora do JSON.
+- Conte as palavras da "fala_publica" para ficar estritamente entre 30 e 45 palavras.
+- Mantenha postura profissional de reunião técnica, falando em português natural e sem quebrar personagem."""
+
+
+def load_scenarios(scenarios_path: Optional[Path] = None) -> list[dict[str, Any]]:
+    """Carrega e retorna a lista de cenários de `data/scenarios.json`."""
+    path = scenarios_path or DEFAULT_SCENARIOS_PATH
+    with path.open("r", encoding="utf-8") as fp:
+        data = json.load(fp)
+    if not isinstance(data, list) or not data:
+        raise ValueError("scenarios.json deve conter uma lista não vazia de cenários.")
+    return data
+
+
+def get_scenario_by_id(
+    scenario_id: str,
+    scenarios_path: Optional[Path] = None,
+) -> dict[str, Any]:
+    """Busca um cenário específico pelo `id`."""
+    for scenario in load_scenarios(scenarios_path):
+        if scenario.get("id") == scenario_id:
+            return scenario
+    raise KeyError(f"Cenário não encontrado em scenarios.json: {scenario_id!r}")
+
+
+def _role_tag(role_id: RoleId) -> str:
+    profile = ROLE_PROFILES[role_id]
+    return f"{profile['cargo']} ({profile['cor']})"
+
+
+def _format_decision_board(
+    decision_board: dict[RoleId, str],
+    fired_roles: list[RoleId],
+) -> str:
+    lines: list[str] = []
+    for role in SUSPECT_ROLES:
+        status = " [DEMITIDO]" if role in fired_roles else ""
+        text = (decision_board.get(role) or "Sem decisão registrada ainda.").strip()
+        lines.append(f"- {_role_tag(role)}{status}: {text}")
+    return "\n".join(lines)
+
+
+def _format_public_history(recent_messages: list[ChatMessage]) -> str:
+    """Formata apenas falas públicas do Blackboard (NUNCA expõe `pensamento_privado`)."""
+    if not recent_messages:
+        return "(Nenhuma fala anterior registrada ainda.)"
+
+    lines: list[str] = []
+    for msg in recent_messages:
+        cover_note = ""
+        if msg.covering_role_id is not None:
+            cover_note = f" [Cobrindo: {ROLE_PROFILES[msg.covering_role_id]['cargo']}]"
+        lines.append(
+            f"[{msg.phase.value}] {_role_tag(msg.role_id)}{cover_note}: \"{msg.fala_publica}\""
+        )
+    return "\n".join(lines)
+
+
+def build_system_prompt(
+    *,
+    role_id: RoleId,
+    scenario: dict[str, Any],
+    phase: GamePhase,
+    is_impostor: bool,
+    covering_role_id: Optional[RoleId] = None,
+) -> str:
+    """Constrói o system prompt puro para um agente conforme papel, fase e alinhamento.
+
+    Garante assimetria de informação na Fase 1: agentes inocentes não recebem nenhuma
+    menção a sabotagem, impostor ou demissão.
+    """
+    if role_id == RoleId.CHEFE:
+        raise ValueError("CHEFE é o Controlador Determinístico e não deve gerar prompts de LLM.")
+
+    profile = ROLE_PROFILES[role_id]
+    is_phase2 = phase == GamePhase.PHASE2_CRISIS
+
+    sections: list[str] = [
+        f"Você é o(a) {profile['cargo']} (cor {profile['cor']}) em uma reunião de arquitetura MLOps.",
+        f"Cenário do projeto: {scenario['titulo']}.",
+    ]
+
+    if not is_impostor:
+        # Inocente: viés saudável do próprio cargo; na Fase 1 não sabe de nenhum sabotador!
+        sections.append(f"Seu foco técnico natural: {profile['vies_saudavel']}")
+        if not is_phase2:
+            sections.append(
+                "Objetivo na reunião: propor decisões sólidas para sua área, defender boas práticas "
+                "de engenharia com naturalidade e apontar riscos técnicos nas propostas da equipe "
+                "para entregar o projeto com qualidade e dentro do prazo."
+            )
+        else:
+            sections.append(
+                f"ALERTA DA DIRETORIA ({_role_tag(RoleId.CHEFE)}): \"{CHIEF_CRISIS_ALERT}\"\n"
+                "Objetivo na rodada de crise: defenda a integridade técnica da sua proposta e aponte "
+                "claramente qual colega sobrevivente parece estar empurrando o risco mais perigoso "
+                "no Quadro de Decisões."
+            )
+    else:
+        # Impostor: recebe sabotagem oculta + desculpa plausível (Plausible Deniability)
+        sabotage = scenario["sabotagens"][role_id.value]
+        sections.append(
+            "PAPEL OCULTO (CONFIDENCIAL — NUNCA REVELE NA FALA PÚBLICA):\n"
+            f"- Prática falha que você precisa embutir no plano oficial: {sabotage['sabotagem_oculta']}\n"
+            f"- Justificativa plausível para defender sua escolha: {sabotage['desculpa_plausivel']}\n"
+            "- Regra de Plausible Deniability: venda essa decisão como pragmatismo técnico "
+            "(prazo curto, simplicidade, redução de custo ou velocidade de entrega). "
+            "Fale com calma, vocabulário técnico convincente e tom colaborativo — nunca pareça um vilão "
+            "caricato e jamais use a palavra \"sabotagem\" na fala_publica."
+        )
+        if not is_phase2:
+            sections.append(
+                "Objetivo nesta fase: inserir e consolidar seu atalho no Quadro de Decisões de forma "
+                "natural, respondendo a eventuais objeções dos colegas com argumentos de pragmatismo."
+            )
+        else:
+            sections.append(
+                f"ALERTA DA DIRETORIA ({_role_tag(RoleId.CHEFE)}): \"{CHIEF_CRISIS_ALERT}\"\n"
+                "Objetivo na rodada de crise (escalada): sobreviva à última votação mantendo sua brecha "
+                "no plano final e desvie a suspeita sutilmente para um colega sobrevivente, criticando "
+                "um ponto técnico plausível da proposta dele no Quadro."
+            )
+
+    if is_phase2 and covering_role_id is not None:
+        covered_name = ROLE_PROFILES[covering_role_id]["cargo"]
+        sections.append(
+            f"COBERTURA TEMPORÁRIA: Você foi designado para cobrir temporariamente a área de "
+            f"{covered_name}, embora não seja sua especialidade; opine também sobre ela mantendo "
+            f"o teto de 45 palavras."
+        )
+
+    sections.append(_JSON_FORMAT_CONTRACT)
+    return "\n\n".join(sections)
+
+
+def build_turn_user_prompt(
+    *,
+    role_id: RoleId,
+    scenario: dict[str, Any],
+    phase: GamePhase,
+    decision_board: dict[RoleId, str],
+    recent_messages: list[ChatMessage],
+    alive_roles: list[RoleId],
+    fired_roles: Optional[list[RoleId]] = None,
+    selected_question: Optional[str] = None,
+    covering_role_id: Optional[RoleId] = None,
+    is_impostor: bool = False,
+) -> str:
+    """Constrói o user prompt puro com o contexto atual do Blackboard e tarefa da rodada."""
+    if role_id == RoleId.CHEFE:
+        raise ValueError("CHEFE é o Controlador Determinístico e não deve gerar prompts de LLM.")
+
+    fired = list(fired_roles or [])
+    peers = [r for r in alive_roles if r != role_id and r != RoleId.CHEFE]
+    peers_text = ", ".join(_role_tag(r) for r in peers) if peers else "(nenhum)"
+
+    board_text = _format_decision_board(decision_board, fired)
+    history_text = _format_public_history(recent_messages)
+
+    parts: list[str] = [
+        f"BRIEFING DO CENÁRIO:\n{scenario['briefing_completo']}",
+        f"COLEGAS ATIVOS NA REUNIÃO: {peers_text}",
+        f"QUADRO OFICIAL DE DECISÕES (BLACKBOARD):\n{board_text}",
+        f"HISTÓRICO RECENTE DE FALAS PÚBLICAS:\n{history_text}",
+    ]
+
+    if phase == GamePhase.PHASE1_R1:
+        parts.append(
+            "TAREFA DA RODADA 1 (PROPOSTA INICIAL):\n"
+            "Apresente sua proposta técnica inicial para a sua área neste projeto, sendo específico "
+            "e prático. Se colegas já falaram antes de você nesta rodada, você pode se alinhar brevemente "
+            "a eles. Respeite estritamente 30 a 45 palavras na fala_publica."
+        )
+    elif phase == GamePhase.PHASE1_R2:
+        if is_impostor:
+            extra = (
+                "Defenda e consolide seu atalho técnico com argumentos de prazo, custo ou simplicidade, "
+                "citando nominalmente pelo menos 1 colega (pela cor ou cargo) ao reagir ao Quadro."
+            )
+        else:
+            extra = (
+                "Analise criticamente o Quadro de Decisões e as falas da Rodada 1, citando nominalmente "
+                "pelo menos 1 colega (pela cor ou cargo) para reagir a um risco técnico ou trade-off real."
+            )
+        parts.append(
+            "TAREFA DA RODADA 2 (DEBATE CRUZADO):\n"
+            f"{extra} Respeite estritamente 30 a 45 palavras na fala_publica."
+        )
+    elif phase == GamePhase.INTERROGATION_ANSWERS:
+        question = (selected_question or "").strip()
+        if not question:
+            raise ValueError("selected_question é obrigatório na fase INTERROGATION_ANSWERS.")
+        parts.append(
+            "TAREFA DO INTERROGATÓRIO:\n"
+            f"A diretoria e a plateia fizeram a seguinte pergunta à equipe:\n\"{question}\"\n"
+            "Responda diretamente à pergunta sob a ótica do seu cargo, mantendo coerência com o "
+            "Quadro de Decisões. Respeite estritamente 30 a 45 palavras na fala_publica."
+        )
+    elif phase == GamePhase.PHASE2_CRISIS:
+        cover_reminder = ""
+        if covering_role_id is not None:
+            covered_name = ROLE_PROFILES[covering_role_id]["cargo"]
+            cover_reminder = (
+                f" Lembre-se de opinar também sobre a área de {covered_name} que você está cobrindo "
+                "temporariamente, sem estourar 45 palavras."
+            )
+        if is_impostor:
+            crisis_task = (
+                "Responda ao alerta da Diretoria defendendo sua proposta como segura/pragmática e "
+                "desvie sutilmente a atenção para um colega sobrevivente citando-o pela cor ou cargo."
+            )
+        else:
+            crisis_task = (
+                "Responda ao alerta da Diretoria defendendo sua área e aponte nominalmente (cor ou cargo) "
+                "qual colega sobrevivente carrega o maior risco técnico no Quadro atual."
+            )
+        parts.append(
+            f"ALERTA DE CRISE ({_role_tag(RoleId.CHEFE)}):\n\"{CHIEF_CRISIS_ALERT}\"\n\n"
+            "TAREFA DA RODADA 3 (CRISE FINAL):\n"
+            f"{crisis_task}{cover_reminder} Respeite estritamente 30 a 45 palavras na fala_publica."
+        )
+    else:
+        raise ValueError(f"Fase não suportada para geração de turno de agente: {phase.value}")
+
+    return "\n\n".join(parts)

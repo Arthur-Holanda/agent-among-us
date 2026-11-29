@@ -29,9 +29,9 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 
 ### Quadro de Progresso do Projeto
 
-* [ ] **Etapa 1:** Setup de Dependências, Assets, `.env.example` e Encapsulador de LLMs (`core/llm_client.py` + `tests/test_llm_smoke.py`)
-* [ ] **Etapa 2:** Contratos de Dados Pydantic e Estado Global Singleton (`core/models.py`, `core/store.py` + `tests/test_store.py`)
-* [ ] **Etapa 3:** Base de Cenários/Sabotagens e Engenharia de Prompts (`data/scenarios.json` e `core/prompts.py`)
+* [x] **Etapa 1:** Setup de Dependências, Assets, `.env.example` e Encapsulador de LLMs (`core/llm_client.py` + `tests/test_llm_smoke.py`)
+* [x] **Etapa 2:** Contratos de Dados Pydantic e Estado Global Singleton (`core/models.py`, `core/store.py` + `tests/test_store.py`)
+* [x] **Etapa 3:** Base de Cenários/Sabotagens e Engenharia de Prompts (`data/scenarios.json` e `core/prompts.py`)
 * [ ] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
 * [ ] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
 * [ ] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*

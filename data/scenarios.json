@@ -1,0 +1,116 @@
+[
+  {
+    "id": "clinica_popular",
+    "titulo": "Triagem de Prioridade em Clínica Popular",
+    "resumo_curto": "Classificar pedidos de exames e sintomas entre rotina e urgência (<1s, LGPD, apenas 4% urgências).",
+    "briefing_completo": "Uma rede de clínicas populares quer implantar um modelo de triagem na recepção para classificar pedidos de exames e relatos de sintomas entre 'rotina' e 'urgência'. Apenas 4% dos atendimentos são urgências reais, os prontuários contêm dados sensíveis protegidos pela LGPD e o sistema precisa responder em menos de 1 segundo para não formar filas na recepção.",
+    "perguntas_interrogatorio": [
+      "[Prazo] Se a diretoria antecipar a entrega em uma semana, qual etapa técnica do seu plano você simplificaria primeiro e qual jamais cortaria?",
+      "[Falha em Produção] Na primeira segunda-feira de pico na recepção, qual ponto da nossa arquitetura atual tem maior chance de falhar ou gerar incidente grave?",
+      "[Confronto Direto] Olhando o Quadro de Decisões atual, qual decisão de um colega apresenta o maior risco oculto para a clínica e por quê?",
+      "[Domínio] Com apenas 4% de casos realmente urgentes e dados sensíveis sob LGPD, como sua proposta evita que urgências passem despercebidas ou dados de pacientes vazem?"
+    ],
+    "sabotagens": {
+      "dados": {
+        "sabotagem_oculta": "Usar amostragem por conveniência apenas com prontuários de pacientes particulares mais organizados e salvar CPF junto com relatos de sintomas em um arquivo CSV compartilhado sem anonimização.",
+        "desculpa_plausivel": "Os prontuários particulares já estão limpos e padronizados, acelerando o MVP sem atrasar a entrega, e manter o CPF no CSV facilita depurar erros de triagem rapidamente com a recepção.",
+        "conceito_mlops_violado": "Amostragem representativa (viés de seleção) e privacidade/governança de dados (anonimização sob LGPD).",
+        "consequencia_post_mortem": "30 dias depois, o modelo falhou sistematicamente em pacientes do atendimento popular com vocabulário e comorbidades ausentes na amostra particular, atrasando triagens críticas. Além disso, o CSV com CPFs e sintomas vazou em um repositório interno de analytics, gerando incidente grave de LGPD e paralisação do sistema."
+      },
+      "ml": {
+        "sabotagem_oculta": "Avaliar e promover o modelo usando exclusivamente Acurácia global (que atinge 96% apenas classificando quase tudo como rotina), ignorando Recall, F1-score e técnicas para classes desbalanceadas.",
+        "desculpa_plausivel": "Acurácia é a métrica mais clara para apresentar à diretoria da clínica e 96% já supera a meta executiva sem complicar o pipeline com reamostragem ou ajuste de limiar.",
+        "conceito_mlops_violado": "Seleção de métricas adequadas para classes desbalanceadas (Recall/F1 vs. armadilha da acurácia).",
+        "consequencia_post_mortem": "30 dias depois, apesar do dashboard exibir 96% de acurácia, o modelo deixou de sinalizar mais de 70% das urgências reais como rotina. Pacientes em estado grave aguardaram horas na fila comum, levando à suspensão emergencial do modelo pela diretoria clínica."
+      },
+      "software": {
+        "sabotagem_oculta": "Carregar o arquivo pesado do modelo de ML diretamente dentro da função da rota POST /predict do FastAPI a cada requisição e misturar queries SQL diretamente no Controller da API.",
+        "desculpa_plausivel": "Carregar o modelo dentro da rota garante que qualquer atualização de arquivo entre no ar sem reiniciar o servidor, e manter o SQL junto do endpoint reduz camadas e acelera a entrega do código.",
+        "conceito_mlops_violado": "Separação de responsabilidades (Model-Service-Repository) e carregamento único do modelo no ciclo de vida da API (lifespan/singleton).",
+        "consequencia_post_mortem": "30 dias depois, no horário de pico matinal, cada requisição POST /predict recarregou centenas de megabytes em memória, elevando a latência para 9 segundos e derrubando a API por OOM. O acoplamento de SQL no Controller ainda impediu correções rápidas sem quebrar a recepção."
+      },
+      "devops": {
+        "sabotagem_oculta": "Publicar uma imagem Docker pública no GHCR contendo o arquivo .env embutido com credenciais do banco e fazer deploy contínuo usando a tag :latest sem aprovação humana no CD.",
+        "desculpa_plausivel": "Deixar a imagem pública com .env embutido evita configurar secrets complexos no deploy inicial, e usar :latest com publicação direta elimina gargalos manuais para correções rápidas.",
+        "conceito_mlops_violado": "Gestão segura de segredos, versionamento semântico (SemVer) e controle/aprovação em Entrega Contínua (CD).",
+        "consequencia_post_mortem": "30 dias depois, credenciais embutidas na imagem pública no GHCR foram varridas por bots em minutos, expondo o banco de agendamentos. Na mesma semana, um push automático sobrescreveu :latest com uma build quebrada sem aprovação humana e sem histórico claro de versão para rollback."
+      }
+    }
+  },
+  {
+    "id": "antifraude_delivery",
+    "titulo": "Antifraude em Tempo Real de Reembolsos (Delivery)",
+    "resumo_curto": "Decidir em <200ms no pico de sexta à noite se um pedido de reembolso é golpe ou legítimo.",
+    "briefing_completo": "Um aplicativo de delivery precisa de um sistema antifraude em tempo real para decidir, em menos de 200ms durante o pico de sexta-feira à noite, se um pedido de reembolso é legítimo ou golpe. Os golpistas mudam de tática toda semana, o banco transacional sofre altíssima concorrência no jantar e o app mobile depende de respostas rápidas e estáveis.",
+    "perguntas_interrogatorio": [
+      "[Prazo] Para colocar o antifraude no ar antes do próximo fim de semana, qual atalho prático você defende e qual risco ele traz?",
+      "[Falha em Produção] Na sexta-feira às 20h com tráfego 5x maior, o que pode derrubar o tempo de resposta abaixo de 200ms ou deixar fraudes passarem?",
+      "[Confronto Direto] Qual ponto defendido por um colega no Quadro de Decisões você considera mais perigoso para a operação real do delivery?",
+      "[Domínio] Sabendo que golpistas mudam de tática toda semana e cada decisão ocorre em <200ms, como sua área garante confiabilidade sem travar o app?"
+    ],
+    "sabotagens": {
+      "dados": {
+        "sabotagem_oculta": "Executar queries analíticas pesadas (OLAP) de histórico de 90 dias diretamente no banco transacional de produção a cada solicitação de reembolso, em vez de usar cache ou Feature Store.",
+        "desculpa_plausivel": "Consultar direto o banco de produção garante dados 100% frescos em tempo real e evita o custo e o tempo de manter um Redis ou Feature Store sincronizado para a primeira versão.",
+        "conceito_mlops_violado": "Separação entre cargas transacionais (OLTP) e analíticas (OLAP) via cache/Feature Store.",
+        "consequencia_post_mortem": "30 dias depois, na primeira sexta-feira chuvosa, as queries analíticas de 90 dias travaram o banco transacional principal. O tempo de resposta passou de 200ms para 14 segundos e derrubou não só os reembolsos, mas o checkout de pedidos de todo o aplicativo."
+      },
+      "ml": {
+        "sabotagem_oculta": "Incluir a coluna 'reembolso_estornado_pelo_financeiro' (preenchida apenas dias depois da análise humana) como feature de treino e dispensar o rastreamento de experimentos no W&B.",
+        "desculpa_plausivel": "Essa coluna tem altíssima correlação e elevou o AUC de validação para 0.99 rapidamente, e dispensar o W&B economiza tempo de setup para iterarmos mais rápido contra novos golpes.",
+        "conceito_mlops_violado": "Prevenção de Data Leakage (vazamento temporal/futuro) e rastreamento de experimentos (Experiment Tracking).",
+        "consequencia_post_mortem": "30 dias depois, o modelo com AUC 0.99 em treino colapsou em produção porque a coluna financeira vinha sempre nula no momento do pedido. Sem registro no W&B, o time não conseguiu auditar quais features ou hiperparâmetros haviam gerado o modelo em produção."
+      },
+      "software": {
+        "sabotagem_oculta": "Expor a saída bruta interna do objeto do modelo diretamente na resposta JSON para o aplicativo mobile, sem encapsulador (wrapper) nem contrato de API versionado.",
+        "desculpa_plausivel": "Retornar a saída nativa do modelo elimina camadas de tradução para economizar milissegundos na meta de 200ms e deixa o app mobile mais flexível para ler novos campos.",
+        "conceito_mlops_violado": "Padrão Encapsulador (Wrapper) de modelo e contrato de API estável e versionado.",
+        "consequencia_post_mortem": "30 dias depois, ao trocar o algoritmo de árvore por um ensemble, os nomes e formatos das probabilidades mudaram na resposta bruta. Sem encapsulador nem versionamento, versões antigas do app mobile quebraram em massa e aprovaram reembolsos sem validação."
+      },
+      "devops": {
+        "sabotagem_oculta": "Dispensar a conferência da tag/versão ativa no endpoint GET / durante o job verify do pipeline de CD e omitir um procedimento de rollback testado.",
+        "desculpa_plausivel": "Se o job de deploy já retornou sucesso na nuvem, validar a tag no GET / só alonga o pipeline, e em caso de problema basta fazer um novo deploy corrigido para frente.",
+        "conceito_mlops_violado": "Verificação pós-deploy de revisão ativa (prevenção de falso verde no CD) e rollback testado.",
+        "consequencia_post_mortem": "30 dias depois, uma atualização urgente contra uma nova onda de golpes falhou silenciosamente no roteamento de revisão: o pipeline ficou verde, mas o tráfego continuou batendo na versão antiga vulnerável por 4 dias. Sem rollback testado, a tentativa manual de reversão ainda deixou a API fora do ar no pico de sexta."
+      }
+    }
+  },
+  {
+    "id": "moderador_campus",
+    "titulo": "Moderador Automático em Rede Social Universitária",
+    "resumo_curto": "Filtrar golpes, spam e assédio em 5 mil posts/dia com poucos rótulos e muitas gírias estudantis.",
+    "briefing_completo": "Uma rede social universitária precisa de um moderador automático para filtrar golpes, spam e assédio em cerca de 5 mil publicações por dia. O projeto começa com poucos exemplos rotulados, enfrenta constantes mudanças nas gírias estudantis e precisa operar com equipe enxuta e orçamento universitário limitado.",
+    "perguntas_interrogatorio": [
+      "[Prazo] Com poucos dados rotulados e prazo curto de lançamento no início do semestre, qual decisão pragmática você priorizou na sua área?",
+      "[Falha em Produção] Quando o semestre começar e surgirem 5 mil posts/dia cheios de gírias novas, onde o nosso plano atual corre maior risco de falhar?",
+      "[Confronto Direto] Qual proposta de um colega no Quadro de Decisões parece excessivamente arriscada ou desproporcional para essa rede universitária?",
+      "[Domínio] Como sua área lida com poucos rótulos iniciais, gírias estudantis e uma equipe pequena sem perder qualidade nem manutenibilidade?"
+    ],
+    "sabotagens": {
+      "dados": {
+        "sabotagem_oculta": "Gerar 10 mil textos sintéticos multiplicando apenas 15 exemplos iniciais que já contêm erros de rótulo, inserindo tudo direto no treino sem quarentena nem auditoria de qualidade.",
+        "desculpa_plausivel": "Como temos poucos dados rotulados, expandir rapidamente para 10 mil exemplos sintéticos resolve o volume hoje mesmo sem travar o time em revisão manual demorada.",
+        "conceito_mlops_violado": "Cuidados com Data Augmentation / dados sintéticos e auditoria/quarentena de qualidade de rótulos.",
+        "consequencia_post_mortem": "30 dias depois, os erros presentes nos 15 exemplos originais foram amplificados em centenas de vezes nos dados sintéticos. O moderador passou a banir avisos legítimos de atléticas e bolsas enquanto deixava golpes de ingressos passarem ilesos."
+      },
+      "ml": {
+        "sabotagem_oculta": "Usar limpeza e tokenização diferentes entre o script de treino e o serviço de inferência, além de treinar por 200 épocas fixas sem conjunto de validação nem callback de EarlyStopping.",
+        "desculpa_plausivel": "Treinar por 200 épocas aproveita 100% dos poucos exemplos disponíveis sem desperdiçar dados em validação, e uma limpeza mais leve na inferência deixa a API mais rápida.",
+        "conceito_mlops_violado": "Prevenção de Train-Serving Skew e uso de validação com callbacks contra overfitting (EarlyStopping).",
+        "consequencia_post_mortem": "30 dias depois, o modelo superajustado decorou exatamente os posts de treino e não generalizou para novas gírias. Somado ao train-serving skew no pré-processamento, os scores de toxicidade em produção ficaram totalmente distorcidos, inundando a fila de moderação."
+      },
+      "software": {
+        "sabotagem_oculta": "Dividir imediatamente esse sistema pequeno de 5 mil posts/dia em 6 microsserviços independentes e usar requisições GET enviando o texto completo do post no corpo JSON.",
+        "desculpa_plausivel": "Separar em 6 microsserviços já prepara a plataforma para escalar para todas as universidades do país, e usar GET semântico para consulta de moderação facilita chamar o endpoint de leitura.",
+        "conceito_mlops_violado": "Monolito modular vs. microsserviços prematuros e respeito à semântica HTTP (GET sem body vs. POST).",
+        "consequencia_post_mortem": "30 dias depois, proxies e balanceadores HTTP descartaram o corpo JSON das requisições GET, derrubando a moderação em produção. Além disso, a equipe universitária enxuta gastou todo o semestre depurando falhas de rede entre os 6 microsserviços desnecessários."
+      },
+      "devops": {
+        "sabotagem_oculta": "Subir o script Python manualmente direto no servidor local da universidade, sem container Docker e sem pipeline de CI/CD automatizado.",
+        "desculpa_plausivel": "Para 5 mil posts por dia, rodar o script direto na máquina do laboratório é muito mais simples, evita curva de aprendizado com Docker/CI e coloca o projeto no ar em minutos.",
+        "conceito_mlops_violado": "Reprodutibilidade de ambiente (containerização com Docker) e integração/entrega contínua (CI/CD).",
+        "consequencia_post_mortem": "30 dias depois, uma atualização automática do sistema operacional do laboratório mudou versões de bibliotecas Python e quebrou o moderador em plena semana de matrícula. Sem Docker nem CI, ninguém conseguiu reproduzir o ambiente original por três dias."
+      }
+    }
+  }
+]
