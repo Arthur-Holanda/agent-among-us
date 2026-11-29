@@ -37,7 +37,7 @@ class TestModelsContracts(unittest.TestCase):
     def test_enums_values(self) -> None:
         self.assertEqual(
             [r.value for r in RoleId],
-            ["dados", "ml", "software", "devops", "chefe"],
+            ["financeiro", "rh", "controladoria", "compras", "chefe"],
         )
         self.assertEqual(
             [p.value for p in GamePhase],
@@ -96,7 +96,7 @@ class TestGameStore(unittest.TestCase):
 
         self.assertTrue(self.store.cast_vote("scenario", p1.player_id, "clinica_popular"))
         # Segundo voto na mesma urna deve ser bloqueado
-        self.assertFalse(self.store.cast_vote("scenario", p1.player_id, "antifraude_delivery"))
+        self.assertFalse(self.store.cast_vote("scenario", p1.player_id, "fechamento_trimestre"))
         self.assertEqual(self.store.votes["scenario"][p1.player_id], "clinica_popular")
 
         # Player inexistente deve ser bloqueado
@@ -108,7 +108,7 @@ class TestGameStore(unittest.TestCase):
 
     def test_concurrent_30_threads_registration_and_voting(self) -> None:
         self.store.open_scenario_voting()
-        scenarios = ["clinica_popular", "antifraude_delivery", "moderador_campus"]
+        scenarios = ["clinica_popular", "fechamento_trimestre", "moderador_campus"]
 
         def worker(idx: int) -> tuple[str, bool, bool]:
             player = self.store.register_player(f"Aluno_{idx % 5}")
@@ -132,19 +132,19 @@ class TestGameStore(unittest.TestCase):
         p1 = self.store.register_player("A")
         p2 = self.store.register_player("B")
         self.store.cast_vote("scenario", p1.player_id, "clinica_popular")
-        self.store.cast_vote("scenario", p2.player_id, "antifraude_delivery")
+        self.store.cast_vote("scenario", p2.player_id, "fechamento_trimestre")
 
-        scenarios = ["clinica_popular", "antifraude_delivery", "moderador_campus"]
-        with patch("core.store.random.choice", side_effect=["antifraude_delivery", RoleId.ML]) as mock_choice:
+        scenarios = ["clinica_popular", "fechamento_trimestre", "moderador_campus"]
+        with patch("core.store.random.choice", side_effect=["fechamento_trimestre", RoleId.RH]) as mock_choice:
             winner = self.store.close_scenario_voting(scenarios)
 
-        self.assertEqual(winner, "antifraude_delivery")
-        self.assertEqual(self.store.scenario_id, "antifraude_delivery")
-        self.assertEqual(self.store.impostor_role, RoleId.ML)
+        self.assertEqual(winner, "fechamento_trimestre")
+        self.assertEqual(self.store.scenario_id, "fechamento_trimestre")
+        self.assertEqual(self.store.impostor_role, RoleId.RH)
         self.assertEqual(self.store.phase, GamePhase.PHASE1_R1)
         # Primeiro random.choice recebeu apenas os 2 empatados na liderança
         leaders_arg = mock_choice.call_args_list[0][0][0]
-        self.assertCountEqual(leaders_arg, ["clinica_popular", "antifraude_delivery"])
+        self.assertCountEqual(leaders_arg, ["clinica_popular", "fechamento_trimestre"])
 
     def test_close_interrogation_voting_random_tiebreak(self) -> None:
         self.store.set_phase(GamePhase.INTERROGATION_VOTE)
@@ -163,16 +163,16 @@ class TestGameStore(unittest.TestCase):
         self.assertCountEqual(mock_choice.call_args[0][0], ["Q2", "Q4"])
 
     def test_vote_1_tie_nobody_fired(self) -> None:
-        self.store.impostor_role = RoleId.DEVOPS
+        self.store.impostor_role = RoleId.COMPRAS
         self.store.set_phase(GamePhase.VOTE_1)
         p1 = self.store.register_player("A")
         p2 = self.store.register_player("B")
-        self.store.cast_vote("vote_1", p1.player_id, RoleId.DADOS.value)
-        self.store.cast_vote("vote_1", p2.player_id, RoleId.ML.value)
+        self.store.cast_vote("vote_1", p1.player_id, RoleId.FINANCEIRO.value)
+        self.store.cast_vote("vote_1", p2.player_id, RoleId.RH.value)
 
         summary = self.store.close_dismissal_vote(1)
-        self.assertEqual(summary["dados"], 1)
-        self.assertEqual(summary["ml"], 1)
+        self.assertEqual(summary["financeiro"], 1)
+        self.assertEqual(summary["rh"], 1)
         self.assertEqual(self.store.vote_1_outcome, "TIE")
         self.assertEqual(self.store.phase, GamePhase.VOTE_1_RESULT)
         self.assertEqual(self.store.fired_roles, [])
@@ -181,59 +181,59 @@ class TestGameStore(unittest.TestCase):
         self.assertIsNone(self.store.winner)
 
     def test_vote_1_hits_impostor_ends_in_audit(self) -> None:
-        self.store.impostor_role = RoleId.SOFTWARE
+        self.store.impostor_role = RoleId.CONTROLADORIA
         self.store.set_phase(GamePhase.VOTE_1)
         p1 = self.store.register_player("A")
         p2 = self.store.register_player("B")
-        self.store.cast_vote("vote_1", p1.player_id, RoleId.SOFTWARE.value)
-        self.store.cast_vote("vote_1", p2.player_id, RoleId.SOFTWARE.value)
+        self.store.cast_vote("vote_1", p1.player_id, RoleId.CONTROLADORIA.value)
+        self.store.cast_vote("vote_1", p2.player_id, RoleId.CONTROLADORIA.value)
 
         self.store.close_dismissal_vote(1)
         self.assertEqual(self.store.vote_1_outcome, "HIT_IMPOSTOR")
         self.assertEqual(self.store.winner, "TURMA")
         self.assertEqual(self.store.phase, GamePhase.AUDIT)
-        self.assertIn(RoleId.SOFTWARE, self.store.fired_roles)
-        self.assertNotIn(RoleId.SOFTWARE, self.store.alive_roles)
+        self.assertIn(RoleId.CONTROLADORIA, self.store.fired_roles)
+        self.assertNotIn(RoleId.CONTROLADORIA, self.store.alive_roles)
 
     def test_vote_1_fires_innocent_assigns_cover_and_vote_2_tie_sabotador_wins(self) -> None:
-        self.store.impostor_role = RoleId.DEVOPS
+        self.store.impostor_role = RoleId.COMPRAS
         self.store.set_phase(GamePhase.VOTE_1)
         p1 = self.store.register_player("A")
         p2 = self.store.register_player("B")
         p3 = self.store.register_player("C")
-        self.store.cast_vote("vote_1", p1.player_id, RoleId.DADOS.value)
-        self.store.cast_vote("vote_1", p2.player_id, RoleId.DADOS.value)
-        self.store.cast_vote("vote_1", p3.player_id, RoleId.ML.value)
+        self.store.cast_vote("vote_1", p1.player_id, RoleId.FINANCEIRO.value)
+        self.store.cast_vote("vote_1", p2.player_id, RoleId.FINANCEIRO.value)
+        self.store.cast_vote("vote_1", p3.player_id, RoleId.RH.value)
 
-        with patch("core.store.random.choice", return_value=RoleId.SOFTWARE):
+        with patch("core.store.random.choice", return_value=RoleId.CONTROLADORIA):
             self.store.close_dismissal_vote(1)
 
         self.assertEqual(self.store.vote_1_outcome, "FIRED_INNOCENT")
         self.assertEqual(self.store.phase, GamePhase.VOTE_1_RESULT)
-        self.assertEqual(self.store.fired_roles, [RoleId.DADOS])
-        self.assertNotIn(RoleId.DADOS, self.store.alive_roles)
-        self.assertEqual(self.store.covering_map, {RoleId.SOFTWARE: RoleId.DADOS})
+        self.assertEqual(self.store.fired_roles, [RoleId.FINANCEIRO])
+        self.assertNotIn(RoleId.FINANCEIRO, self.store.alive_roles)
+        self.assertEqual(self.store.covering_map, {RoleId.CONTROLADORIA: RoleId.FINANCEIRO})
         self.assertIsNone(self.store.winner)
 
         # Voto 2: agente demitido não pode mais receber voto; empate dá vitória ao SABOTADOR
         self.store.set_phase(GamePhase.VOTE_2)
-        self.assertFalse(self.store.cast_vote("vote_2", p1.player_id, RoleId.DADOS.value))
-        self.assertTrue(self.store.cast_vote("vote_2", p1.player_id, RoleId.DEVOPS.value))
-        self.assertTrue(self.store.cast_vote("vote_2", p2.player_id, RoleId.ML.value))
+        self.assertFalse(self.store.cast_vote("vote_2", p1.player_id, RoleId.FINANCEIRO.value))
+        self.assertTrue(self.store.cast_vote("vote_2", p1.player_id, RoleId.COMPRAS.value))
+        self.assertTrue(self.store.cast_vote("vote_2", p2.player_id, RoleId.RH.value))
 
         summary2 = self.store.close_dismissal_vote(2)
-        self.assertEqual(summary2["devops"], 1)
-        self.assertEqual(summary2["ml"], 1)
+        self.assertEqual(summary2["compras"], 1)
+        self.assertEqual(summary2["rh"], 1)
         self.assertEqual(self.store.winner, "SABOTADOR")
         self.assertEqual(self.store.phase, GamePhase.AUDIT)
 
     def test_vote_2_hits_impostor_turma_wins(self) -> None:
-        self.store.impostor_role = RoleId.DEVOPS
+        self.store.impostor_role = RoleId.COMPRAS
         self.store.set_phase(GamePhase.VOTE_2)
         p1 = self.store.register_player("A")
         p2 = self.store.register_player("B")
-        self.store.cast_vote("vote_2", p1.player_id, RoleId.DEVOPS.value)
-        self.store.cast_vote("vote_2", p2.player_id, RoleId.DEVOPS.value)
+        self.store.cast_vote("vote_2", p1.player_id, RoleId.COMPRAS.value)
+        self.store.cast_vote("vote_2", p2.player_id, RoleId.COMPRAS.value)
 
         self.store.close_dismissal_vote(2)
         self.assertEqual(self.store.winner, "TURMA")
@@ -243,16 +243,16 @@ class TestGameStore(unittest.TestCase):
         msg = ChatMessage(
             msg_id="m1",
             phase=GamePhase.PHASE1_R1,
-            role_id=RoleId.DADOS,
+            role_id=RoleId.FINANCEIRO,
             fala_publica="Vamos separar banco analítico do banco transacional.",
             pensamento_privado="Proteger latência do OLTP.",
-            decisao_curta="Separar OLTP e OLAP via Feature Store.",
+            decisao_curta="Pagamentos só com dupla aprovação.",
             is_impostor_msg=False,
             timestamp=time.time(),
         )
         metric = CallMetric(
             phase=GamePhase.PHASE1_R1,
-            role_id=RoleId.DADOS,
+            role_id=RoleId.FINANCEIRO,
             provider="groq",
             model="openai/gpt-oss-120b",
             key_label="GROQ_#1",
@@ -263,13 +263,13 @@ class TestGameStore(unittest.TestCase):
         self.store.append_round_messages(
             [msg],
             [metric],
-            {RoleId.DADOS: "Separar OLTP e OLAP via Feature Store."},
+            {RoleId.FINANCEIRO: "Pagamentos só com dupla aprovação."},
         )
         self.assertEqual(len(self.store.messages), 1)
         self.assertEqual(self.store.visible_messages_count, 0)
         self.assertEqual(
-            self.store.decision_board[RoleId.DADOS],
-            "Separar OLTP e OLAP via Feature Store.",
+            self.store.decision_board[RoleId.FINANCEIRO],
+            "Pagamentos só com dupla aprovação.",
         )
 
         self.assertTrue(self.store.reveal_next_message())

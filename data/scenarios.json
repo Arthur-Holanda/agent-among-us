@@ -1,115 +1,115 @@
 [
   {
-    "id": "clinica_popular",
-    "titulo": "Triagem de Prioridade em Clínica Popular",
-    "resumo_curto": "Classificar pedidos de exames e sintomas entre rotina e urgência (<1s, LGPD, apenas 4% urgências).",
-    "briefing_completo": "Uma rede de clínicas populares quer implantar um modelo de triagem na recepção para classificar pedidos de exames e relatos de sintomas entre 'rotina' e 'urgência'. Apenas 4% dos atendimentos são urgências reais, os prontuários contêm dados sensíveis protegidos pela LGPD e o sistema precisa responder em menos de 1 segundo para não formar filas na recepção.",
+    "id": "fechamento_trimestre",
+    "titulo": "Fechamento do Trimestre sob Pressão",
+    "resumo_curto": "Fechar o balanço do trimestre em 5 dias, com caixa apertado e investidores cobrando a meta.",
+    "briefing_completo": "O Grupo Horizonte, uma rede de lojas de materiais de construção, precisa fechar o balanço do trimestre em apenas 5 dias para apresentar aos investidores. A meta de faturamento ficou 8% abaixo do prometido, o caixa está apertado, há bônus de metas a pagar para os vendedores e um fornecedor de cimento ameaça atrasar entregas no pico da obra dos clientes.",
     "perguntas_interrogatorio": [
-      "[Prazo] Se a diretoria antecipar a entrega em uma semana, qual etapa técnica do seu plano você simplificaria primeiro e qual jamais cortaria?",
-      "[Falha em Produção] Na primeira segunda-feira de pico na recepção, qual ponto da nossa arquitetura atual tem maior chance de falhar ou gerar incidente grave?",
-      "[Confronto Direto] Olhando o Quadro de Decisões atual, qual decisão de um colega apresenta o maior risco oculto para a clínica e por quê?",
-      "[Domínio] Com apenas 4% de casos realmente urgentes e dados sensíveis sob LGPD, como sua proposta evita que urgências passem despercebidas ou dados de pacientes vazem?"
+      "[Prazo] Se a diretoria antecipar o fechamento em 2 dias, qual etapa da sua área você simplificaria primeiro e qual jamais cortaria?",
+      "[Pior Cenário] Se um auditor externo abrir os números deste trimestre daqui a um mês, qual ponto do nosso plano atual tem mais chance de virar problema?",
+      "[Confronto Direto] Olhando o Quadro de Decisões atual, qual decisão de um colega apresenta o maior risco oculto para a empresa e por quê?",
+      "[Domínio] Com a meta 8% abaixo e investidores cobrando resultado, como sua proposta melhora o trimestre sem maquiar os números?"
     ],
     "sabotagens": {
-      "dados": {
-        "sabotagem_oculta": "Usar amostragem por conveniência apenas com prontuários de pacientes particulares mais organizados e salvar CPF junto com relatos de sintomas em um arquivo CSV compartilhado sem anonimização.",
-        "desculpa_plausivel": "Os prontuários particulares já estão limpos e padronizados, acelerando o MVP sem atrasar a entrega, e manter o CPF no CSV facilita depurar erros de triagem rapidamente com a recepção.",
-        "conceito_mlops_violado": "Amostragem representativa (viés de seleção) e privacidade/governança de dados (anonimização sob LGPD).",
-        "consequencia_post_mortem": "30 dias depois, o modelo falhou sistematicamente em pacientes do atendimento popular com vocabulário e comorbidades ausentes na amostra particular, atrasando triagens críticas. Além disso, o CSV com CPFs e sintomas vazou em um repositório interno de analytics, gerando incidente grave de LGPD e paralisação do sistema."
+      "financeiro": {
+        "sabotagem_oculta": "Liberar todos os pagamentos do fechamento com aprovação de uma só pessoa (você mesmo), sem a segunda assinatura, e adiar a conciliação bancária para depois da apresentação aos investidores.",
+        "desculpa_plausivel": "Com só 5 dias, esperar a segunda assinatura em cada pagamento trava o fechamento, e a conciliação bancária pode ser feita com calma na semana seguinte sem mudar o resultado.",
+        "controle_violado": "Segregação de funções (dupla aprovação de pagamentos) e conciliação bancária periódica.",
+        "consequencia_post_mortem": "30 dias depois, a conciliação atrasada revelou R$ 380 mil em pagamentos duplicados e transferências para uma conta não cadastrada. Como só uma pessoa aprovava tudo, ninguém percebeu a tempo e o dinheiro não pôde ser recuperado."
       },
-      "ml": {
-        "sabotagem_oculta": "Avaliar e promover o modelo usando exclusivamente Acurácia global (que atinge 96% apenas classificando quase tudo como rotina), ignorando Recall, F1-score e técnicas para classes desbalanceadas.",
-        "desculpa_plausivel": "Acurácia é a métrica mais clara para apresentar à diretoria da clínica e 96% já supera a meta executiva sem complicar o pipeline com reamostragem ou ajuste de limiar.",
-        "conceito_mlops_violado": "Seleção de métricas adequadas para classes desbalanceadas (Recall/F1 vs. armadilha da acurácia).",
-        "consequencia_post_mortem": "30 dias depois, apesar do dashboard exibir 96% de acurácia, o modelo deixou de sinalizar mais de 70% das urgências reais como rotina. Pacientes em estado grave aguardaram horas na fila comum, levando à suspensão emergencial do modelo pela diretoria clínica."
+      "rh": {
+        "sabotagem_oculta": "Lançar o bônus de metas dos vendedores na folha deste mês com base em uma planilha informal enviada pelos gerentes de loja, antes da apuração oficial das vendas.",
+        "desculpa_plausivel": "Esperar a apuração oficial atrasaria o bônus e desmotivaria a equipe em plena reta final, e os gerentes conhecem melhor do que ninguém o desempenho de cada vendedor.",
+        "controle_violado": "Validação das metas com dados oficiais antes do pagamento de remuneração variável.",
+        "consequencia_post_mortem": "30 dias depois, a apuração oficial mostrou que 40% dos bônus foram pagos a vendedores que não bateram a meta. A empresa perdeu R$ 210 mil e, ao tentar descontar os valores, enfrentou uma onda de processos trabalhistas."
       },
-      "software": {
-        "sabotagem_oculta": "Carregar o arquivo pesado do modelo de ML diretamente dentro da função da rota POST /predict do FastAPI a cada requisição e misturar queries SQL diretamente no Controller da API.",
-        "desculpa_plausivel": "Carregar o modelo dentro da rota garante que qualquer atualização de arquivo entre no ar sem reiniciar o servidor, e manter o SQL junto do endpoint reduz camadas e acelera a entrega do código.",
-        "conceito_mlops_violado": "Separação de responsabilidades (Model-Service-Repository) e carregamento único do modelo no ciclo de vida da API (lifespan/singleton).",
-        "consequencia_post_mortem": "30 dias depois, no horário de pico matinal, cada requisição POST /predict recarregou centenas de megabytes em memória, elevando a latência para 9 segundos e derrubando a API por OOM. O acoplamento de SQL no Controller ainda impediu correções rápidas sem quebrar a recepção."
+      "controladoria": {
+        "sabotagem_oculta": "Registrar como receita deste trimestre os contratos de obras que só serão entregues e faturados no trimestre seguinte, para cobrir os 8% que faltam na meta.",
+        "desculpa_plausivel": "Os contratos já estão assinados e o dinheiro é praticamente certo, então antecipar o registro só reflete a realidade comercial e evita um susto desnecessário nos investidores.",
+        "controle_violado": "Reconhecimento de receita pelo regime de competência (receita só entra quando o serviço é entregue).",
+        "consequencia_post_mortem": "30 dias depois, dois dos contratos antecipados foram cancelados pelos clientes. O balanço precisou ser republicado, as ações da empresa caíram 12% e a auditoria externa apontou o caso como erro contábil relevante."
       },
-      "devops": {
-        "sabotagem_oculta": "Publicar uma imagem Docker pública no GHCR contendo o arquivo .env embutido com credenciais do banco e fazer deploy contínuo usando a tag :latest sem aprovação humana no CD.",
-        "desculpa_plausivel": "Deixar a imagem pública com .env embutido evita configurar secrets complexos no deploy inicial, e usar :latest com publicação direta elimina gargalos manuais para correções rápidas.",
-        "conceito_mlops_violado": "Gestão segura de segredos, versionamento semântico (SemVer) e controle/aprovação em Entrega Contínua (CD).",
-        "consequencia_post_mortem": "30 dias depois, credenciais embutidas na imagem pública no GHCR foram varridas por bots em minutos, expondo o banco de agendamentos. Na mesma semana, um push automático sobrescreveu :latest com uma build quebrada sem aprovação humana e sem histórico claro de versão para rollback."
+      "compras": {
+        "sabotagem_oculta": "Fechar um contrato emergencial de 12 meses com um único fornecedor novo de cimento, sem cotação com outros fornecedores e sem checar o histórico da empresa.",
+        "desculpa_plausivel": "O fornecedor atual está atrasando e não há tempo para cotação, então garantir o cimento agora com quem pode entregar amanhã protege as vendas do trimestre.",
+        "controle_violado": "Cotação com no mínimo 3 fornecedores e homologação (due diligence) de fornecedores novos.",
+        "consequencia_post_mortem": "30 dias depois, descobriu-se que o fornecedor cobrava 35% acima do mercado e tinha como sócio oculto um parente do comprador. O contrato longo gerou multa pesada para ser cancelado e o caso virou investigação interna."
       }
     }
   },
   {
-    "id": "antifraude_delivery",
-    "titulo": "Antifraude em Tempo Real de Reembolsos (Delivery)",
-    "resumo_curto": "Decidir em <200ms no pico de sexta à noite se um pedido de reembolso é golpe ou legítimo.",
-    "briefing_completo": "Um aplicativo de delivery precisa de um sistema antifraude em tempo real para decidir, em menos de 200ms durante o pico de sexta-feira à noite, se um pedido de reembolso é legítimo ou golpe. Os golpistas mudam de tática toda semana, o banco transacional sofre altíssima concorrência no jantar e o app mobile depende de respostas rápidas e estáveis.",
+    "id": "nova_filial",
+    "titulo": "Abertura de Nova Filial em 60 Dias",
+    "resumo_curto": "Abrir uma loja nova em 60 dias: obra, 40 contratações e orçamento limitado.",
+    "briefing_completo": "A rede de farmácias Vida Mais decidiu abrir uma nova filial em Natal em apenas 60 dias para aproveitar o ponto comercial que vagou ao lado de um grande hospital. É preciso reformar o imóvel, contratar e treinar 40 funcionários, comprar o estoque inicial e tudo isso dentro de um orçamento que a diretoria avisou que não vai aumentar.",
     "perguntas_interrogatorio": [
-      "[Prazo] Para colocar o antifraude no ar antes do próximo fim de semana, qual atalho prático você defende e qual risco ele traz?",
-      "[Falha em Produção] Na sexta-feira às 20h com tráfego 5x maior, o que pode derrubar o tempo de resposta abaixo de 200ms ou deixar fraudes passarem?",
-      "[Confronto Direto] Qual ponto defendido por um colega no Quadro de Decisões você considera mais perigoso para a operação real do delivery?",
-      "[Domínio] Sabendo que golpistas mudam de tática toda semana e cada decisão ocorre em <200ms, como sua área garante confiabilidade sem travar o app?"
+      "[Prazo] Para inaugurar a filial no dia marcado, qual atalho prático você defende na sua área e qual risco ele traz?",
+      "[Pior Cenário] Seis meses após a inauguração, qual decisão tomada agora tem mais chance de virar multa, processo ou prejuízo?",
+      "[Confronto Direto] Qual ponto defendido por um colega no Quadro de Decisões você considera mais perigoso para a nova filial?",
+      "[Domínio] Com prazo de 60 dias e orçamento fixo, como sua área garante a inauguração sem criar um problema escondido para o futuro?"
     ],
     "sabotagens": {
-      "dados": {
-        "sabotagem_oculta": "Executar queries analíticas pesadas (OLAP) de histórico de 90 dias diretamente no banco transacional de produção a cada solicitação de reembolso, em vez de usar cache ou Feature Store.",
-        "desculpa_plausivel": "Consultar direto o banco de produção garante dados 100% frescos em tempo real e evita o custo e o tempo de manter um Redis ou Feature Store sincronizado para a primeira versão.",
-        "conceito_mlops_violado": "Separação entre cargas transacionais (OLTP) e analíticas (OLAP) via cache/Feature Store.",
-        "consequencia_post_mortem": "30 dias depois, na primeira sexta-feira chuvosa, as queries analíticas de 90 dias travaram o banco transacional principal. O tempo de resposta passou de 200ms para 14 segundos e derrubou não só os reembolsos, mas o checkout de pedidos de todo o aplicativo."
+      "financeiro": {
+        "sabotagem_oculta": "Usar o dinheiro reservado para pagar os impostos do mês para cobrir a reforma da filial, prometendo devolver o valor quando a loja começar a faturar.",
+        "desculpa_plausivel": "A reforma não pode parar, a loja nova vai gerar caixa rápido ao lado do hospital e é só um empréstimo interno de poucas semanas, mais barato do que pegar dinheiro no banco.",
+        "controle_violado": "Separação do caixa de obrigações fiscais e planejamento de fluxo de caixa.",
+        "consequencia_post_mortem": "30 dias depois, a filial ainda não tinha faturado o esperado e os impostos não foram pagos. A empresa entrou na dívida ativa, perdeu a certidão negativa de débitos e foi impedida de participar de uma licitação para fornecer medicamentos à prefeitura."
       },
-      "ml": {
-        "sabotagem_oculta": "Incluir a coluna 'reembolso_estornado_pelo_financeiro' (preenchida apenas dias depois da análise humana) como feature de treino e dispensar o rastreamento de experimentos no W&B.",
-        "desculpa_plausivel": "Essa coluna tem altíssima correlação e elevou o AUC de validação para 0.99 rapidamente, e dispensar o W&B economiza tempo de setup para iterarmos mais rápido contra novos golpes.",
-        "conceito_mlops_violado": "Prevenção de Data Leakage (vazamento temporal/futuro) e rastreamento de experimentos (Experiment Tracking).",
-        "consequencia_post_mortem": "30 dias depois, o modelo com AUC 0.99 em treino colapsou em produção porque a coluna financeira vinha sempre nula no momento do pedido. Sem registro no W&B, o time não conseguiu auditar quais features ou hiperparâmetros haviam gerado o modelo em produção."
+      "rh": {
+        "sabotagem_oculta": "Contratar os 40 funcionários da filial como PJ (pessoa jurídica), mas com horário fixo, chefe direto e uniforme, exatamente como se fossem empregados CLT.",
+        "desculpa_plausivel": "Contratar como PJ corta quase pela metade os encargos, permite abrir a loja dentro do orçamento e é uma prática comum no mercado para equipes de inauguração.",
+        "controle_violado": "Conformidade com a legislação trabalhista (vínculo empregatício disfarçado, a chamada pejotização).",
+        "consequencia_post_mortem": "30 dias depois, uma fiscalização do Ministério do Trabalho reconheceu o vínculo empregatício dos 40 funcionários. A empresa foi multada, teve que pagar todos os encargos atrasados com juros e virou notícia no jornal local."
       },
-      "software": {
-        "sabotagem_oculta": "Expor a saída bruta interna do objeto do modelo diretamente na resposta JSON para o aplicativo mobile, sem encapsulador (wrapper) nem contrato de API versionado.",
-        "desculpa_plausivel": "Retornar a saída nativa do modelo elimina camadas de tradução para economizar milissegundos na meta de 200ms e deixa o app mobile mais flexível para ler novos campos.",
-        "conceito_mlops_violado": "Padrão Encapsulador (Wrapper) de modelo e contrato de API estável e versionado.",
-        "consequencia_post_mortem": "30 dias depois, ao trocar o algoritmo de árvore por um ensemble, os nomes e formatos das probabilidades mudaram na resposta bruta. Sem encapsulador nem versionamento, versões antigas do app mobile quebraram em massa e aprovaram reembolsos sem validação."
+      "controladoria": {
+        "sabotagem_oculta": "Classificar as despesas do dia a dia da filial (aluguel, salários do treinamento, propaganda) como investimento da obra, para que o relatório mostre um lucro operacional maior.",
+        "desculpa_plausivel": "Tudo isso faz parte da implantação da loja, então tratar como investimento mostra melhor o potencial real da filial e evita que a diretoria cancele o projeto por um prejuízo temporário.",
+        "controle_violado": "Classificação contábil correta entre despesa (OPEX) e investimento (CAPEX).",
+        "consequencia_post_mortem": "30 dias depois, a diretoria aprovou a abertura de mais duas filiais com base no lucro inflado do relatório. Quando a auditoria reclassificou as despesas, a filial na verdade dava prejuízo, e a expansão já tinha comprometido o caixa da rede."
       },
-      "devops": {
-        "sabotagem_oculta": "Dispensar a conferência da tag/versão ativa no endpoint GET / durante o job verify do pipeline de CD e omitir um procedimento de rollback testado.",
-        "desculpa_plausivel": "Se o job de deploy já retornou sucesso na nuvem, validar a tag no GET / só alonga o pipeline, e em caso de problema basta fazer um novo deploy corrigido para frente.",
-        "conceito_mlops_violado": "Verificação pós-deploy de revisão ativa (prevenção de falso verde no CD) e rollback testado.",
-        "consequencia_post_mortem": "30 dias depois, uma atualização urgente contra uma nova onda de golpes falhou silenciosamente no roteamento de revisão: o pipeline ficou verde, mas o tráfego continuou batendo na versão antiga vulnerável por 4 dias. Sem rollback testado, a tentativa manual de reversão ainda deixou a API fora do ar no pico de sexta."
+      "compras": {
+        "sabotagem_oculta": "Contratar para a reforma a construtora de um cunhado, sem declarar o parentesco e sem pedir orçamento de outras empresas.",
+        "desculpa_plausivel": "É uma construtora de confiança, que garante entregar a obra em 60 dias, e pedir três orçamentos agora atrasaria a inauguração em pelo menos duas semanas.",
+        "controle_violado": "Declaração de conflito de interesses e política de compras com concorrência entre fornecedores.",
+        "consequencia_post_mortem": "30 dias depois, a obra estourou o orçamento em 40% com aditivos sem justificativa. Uma denúncia anônima revelou o parentesco, o caso foi para o comitê de ética e a inauguração ainda atrasou um mês."
       }
     }
   },
   {
-    "id": "moderador_campus",
-    "titulo": "Moderador Automático em Rede Social Universitária",
-    "resumo_curto": "Filtrar golpes, spam e assédio em 5 mil posts/dia com poucos rótulos e muitas gírias estudantis.",
-    "briefing_completo": "Uma rede social universitária precisa de um moderador automático para filtrar golpes, spam e assédio em cerca de 5 mil publicações por dia. O projeto começa com poucos exemplos rotulados, enfrenta constantes mudanças nas gírias estudantis e precisa operar com equipe enxuta e orçamento universitário limitado.",
+    "id": "corte_custos",
+    "titulo": "Plano de Corte de 15% dos Custos",
+    "resumo_curto": "Cortar 15% dos custos em 3 meses sem parar a fábrica nem demitir em massa.",
+    "briefing_completo": "A Doce Lar, uma fábrica de móveis com 300 funcionários, perdeu um grande cliente e precisa cortar 15% dos custos nos próximos 3 meses. A diretoria quer evitar demissões em massa e não pode parar a linha de produção, que tem pedidos de Natal para entregar. Cada setor precisa propor onde economizar.",
     "perguntas_interrogatorio": [
-      "[Prazo] Com poucos dados rotulados e prazo curto de lançamento no início do semestre, qual decisão pragmática você priorizou na sua área?",
-      "[Falha em Produção] Quando o semestre começar e surgirem 5 mil posts/dia cheios de gírias novas, onde o nosso plano atual corre maior risco de falhar?",
-      "[Confronto Direto] Qual proposta de um colega no Quadro de Decisões parece excessivamente arriscada ou desproporcional para essa rede universitária?",
-      "[Domínio] Como sua área lida com poucos rótulos iniciais, gírias estudantis e uma equipe pequena sem perder qualidade nem manutenibilidade?"
+      "[Prazo] Para mostrar resultado já no primeiro mês, qual corte da sua área você faria imediatamente e qual nunca faria?",
+      "[Pior Cenário] Se algo der muito errado na fábrica no meio do corte de custos, qual decisão do nosso plano vai parecer a pior escolha?",
+      "[Confronto Direto] Qual corte proposto por um colega no Quadro de Decisões parece economia hoje, mas pode sair muito mais caro amanhã?",
+      "[Domínio] Como sua área corta custos de verdade sem colocar em risco os funcionários, a qualidade dos móveis ou a reputação da empresa?"
     ],
     "sabotagens": {
-      "dados": {
-        "sabotagem_oculta": "Gerar 10 mil textos sintéticos multiplicando apenas 15 exemplos iniciais que já contêm erros de rótulo, inserindo tudo direto no treino sem quarentena nem auditoria de qualidade.",
-        "desculpa_plausivel": "Como temos poucos dados rotulados, expandir rapidamente para 10 mil exemplos sintéticos resolve o volume hoje mesmo sem travar o time em revisão manual demorada.",
-        "conceito_mlops_violado": "Cuidados com Data Augmentation / dados sintéticos e auditoria/quarentena de qualidade de rótulos.",
-        "consequencia_post_mortem": "30 dias depois, os erros presentes nos 15 exemplos originais foram amplificados em centenas de vezes nos dados sintéticos. O moderador passou a banir avisos legítimos de atléticas e bolsas enquanto deixava golpes de ingressos passarem ilesos."
+      "financeiro": {
+        "sabotagem_oculta": "Cancelar o seguro patrimonial da fábrica e do depósito de madeira até o fim do ano, já que nunca houve sinistro.",
+        "desculpa_plausivel": "O seguro custa caro, a fábrica nunca teve um incêndio em 20 anos e esse corte sozinho entrega quase 3% da meta sem afetar nenhum funcionário nem a produção.",
+        "controle_violado": "Gestão de riscos e proteção patrimonial (transferência de risco por seguro).",
+        "consequencia_post_mortem": "30 dias depois, um curto-circuito causou um incêndio no depósito de madeira em plena produção de Natal. Sem seguro, a empresa arcou sozinha com R$ 2,3 milhões de prejuízo e precisou pegar um empréstimo caro para não fechar."
       },
-      "ml": {
-        "sabotagem_oculta": "Usar limpeza e tokenização diferentes entre o script de treino e o serviço de inferência, além de treinar por 200 épocas fixas sem conjunto de validação nem callback de EarlyStopping.",
-        "desculpa_plausivel": "Treinar por 200 épocas aproveita 100% dos poucos exemplos disponíveis sem desperdiçar dados em validação, e uma limpeza mais leve na inferência deixa a API mais rápida.",
-        "conceito_mlops_violado": "Prevenção de Train-Serving Skew e uso de validação com callbacks contra overfitting (EarlyStopping).",
-        "consequencia_post_mortem": "30 dias depois, o modelo superajustado decorou exatamente os posts de treino e não generalizou para novas gírias. Somado ao train-serving skew no pré-processamento, os scores de toxicidade em produção ficaram totalmente distorcidos, inundando a fila de moderação."
+      "rh": {
+        "sabotagem_oculta": "Suspender os treinamentos obrigatórios de segurança do trabalho e adiar a troca dos equipamentos de proteção (EPIs) dos operadores de máquina.",
+        "desculpa_plausivel": "A equipe já é experiente, os treinamentos tiram as pessoas da linha em plena produção de Natal e os EPIs atuais ainda aguentam alguns meses de uso.",
+        "controle_violado": "Normas de segurança do trabalho (NRs) e fornecimento adequado de EPIs.",
+        "consequencia_post_mortem": "30 dias depois, um operador sofreu um acidente grave numa serra com a luva de proteção desgastada. A fiscalização interditou o setor por duas semanas, a empresa foi multada e atrasou os pedidos de Natal."
       },
-      "software": {
-        "sabotagem_oculta": "Dividir imediatamente esse sistema pequeno de 5 mil posts/dia em 6 microsserviços independentes e usar requisições GET enviando o texto completo do post no corpo JSON.",
-        "desculpa_plausivel": "Separar em 6 microsserviços já prepara a plataforma para escalar para todas as universidades do país, e usar GET semântico para consulta de moderação facilita chamar o endpoint de leitura.",
-        "conceito_mlops_violado": "Monolito modular vs. microsserviços prematuros e respeito à semântica HTTP (GET sem body vs. POST).",
-        "consequencia_post_mortem": "30 dias depois, proxies e balanceadores HTTP descartaram o corpo JSON das requisições GET, derrubando a moderação em produção. Além disso, a equipe universitária enxuta gastou todo o semestre depurando falhas de rede entre os 6 microsserviços desnecessários."
+      "controladoria": {
+        "sabotagem_oculta": "Suspender a auditoria interna dos reembolsos de despesas e das notas dos fornecedores até o fim do ano, liberando o analista de auditoria para outras tarefas.",
+        "desculpa_plausivel": "A auditoria interna não gera receita, os reembolsos são de valores pequenos e realocar o analista ajuda a cortar custos sem precisar demitir ninguém.",
+        "controle_violado": "Controles internos e auditoria contínua de despesas.",
+        "consequencia_post_mortem": "30 dias depois, sem nenhuma conferência, um esquema de notas frias de manutenção e reembolsos falsos drenou mais dinheiro do que todo o corte de custos economizou. A fraude só foi descoberta por acaso, meses depois."
       },
-      "devops": {
-        "sabotagem_oculta": "Subir o script Python manualmente direto no servidor local da universidade, sem container Docker e sem pipeline de CI/CD automatizado.",
-        "desculpa_plausivel": "Para 5 mil posts por dia, rodar o script direto na máquina do laboratório é muito mais simples, evita curva de aprendizado com Docker/CI e coloca o projeto no ar em minutos.",
-        "conceito_mlops_violado": "Reprodutibilidade de ambiente (containerização com Docker) e integração/entrega contínua (CI/CD).",
-        "consequencia_post_mortem": "30 dias depois, uma atualização automática do sistema operacional do laboratório mudou versões de bibliotecas Python e quebrou o moderador em plena semana de matrícula. Sem Docker nem CI, ninguém conseguiu reproduzir o ambiente original por três dias."
+      "compras": {
+        "sabotagem_oculta": "Trocar o fornecedor de cola e verniz por um fabricante mais barato que não passou pelo processo de homologação nem tem certificado de qualidade.",
+        "desculpa_plausivel": "O produto novo é 30% mais barato, o vendedor garantiu que é equivalente e homologar leva meses, tempo que a empresa não tem para bater a meta de economia.",
+        "controle_violado": "Homologação de fornecedores e controle de qualidade de matéria-prima.",
+        "consequencia_post_mortem": "30 dias depois, o verniz começou a descascar e soltar cheiro forte nos móveis entregues. A empresa precisou fazer recall de 1.200 peças da coleção de Natal, e a perda superou em dez vezes a economia com o fornecedor."
       }
     }
   }

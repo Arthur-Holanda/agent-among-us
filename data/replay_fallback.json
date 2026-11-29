@@ -1,115 +1,115 @@
 {
-  "scenario_id": "antifraude_delivery",
-  "impostor_role": "ml",
-  "selected_question": "[Domínio] Sabendo que golpistas mudam de tática toda semana e cada decisão ocorre em <200ms, como sua área garante confiabilidade sem travar o app?",
+  "scenario_id": "fechamento_trimestre",
+  "impostor_role": "controladoria",
+  "selected_question": "[Domínio] Com a meta 8% abaixo e investidores cobrando resultado, como sua proposta melhora o trimestre sem maquiar os números?",
   "phases": {
     "PHASE1_R1": [
       {
         "role_id": "chefe",
         "covering_role_id": null,
-        "fala_publica": "Equipe, foco total no projeto \"Antifraude em Tempo Real de Reembolsos (Delivery)\". Decidir em <200ms no pico de sexta à noite se um pedido de reembolso é golpe ou legítimo. Nosso prazo é curto e cada área precisa apresentar agora sua proposta inicial para fecharmos o Quadro de Decisões antes do deploy.",
+        "fala_publica": "Equipe, a pauta de hoje é \"Fechamento do Trimestre sob Pressão\". Fechar o balanço do trimestre em 5 dias, com caixa apertado e investidores cobrando a meta. Nosso prazo é curto e cada setor precisa apresentar agora sua proposta inicial para fecharmos o Quadro de Decisões ainda nesta reunião.",
         "pensamento_privado": "",
         "decisao_curta": "",
         "is_impostor_msg": false
       },
       {
-        "role_id": "dados",
+        "role_id": "financeiro",
         "covering_role_id": null,
-        "fala_publica": "Para proteger o banco transacional no pico de sexta, proponho separar OLTP e OLAP usando Redis como Feature Store online. Atualizamos agregações de histórico de reembolso via streaming assíncrono, garantindo leituras em poucos milissegundos sem travar o checkout principal.",
-        "pensamento_privado": "Se consultarmos o banco transacional direto no jantar de sexta, derrubamos o app inteiro. Preciso cravar Redis e isolamento OLTP/OLAP logo na abertura.",
-        "decisao_curta": "Separar OLTP e OLAP com Redis Feature Store assíncrono.",
+        "fala_publica": "Propomos priorizar pagamentos críticos com aprovação dupla, adiar bônus de metas até o próximo trimestre, renegociar prazo de entrega com o fornecedor de cimento e garantir conciliação bancária diária para evitar surpresas no fluxo de caixa.",
+        "pensamento_privado": "O caixa está crítico; preciso cortar despesas imediatas e garantir liquidez. Qualquer risco de inadimplência ou atraso compromete a confiança dos investidores e a operação.",
+        "decisao_curta": "Ajustar pagamentos, suspender bônus, renegociar fornecedor, reforçar conciliação.",
         "is_impostor_msg": false
       },
       {
-        "role_id": "ml",
+        "role_id": "rh",
         "covering_role_id": null,
-        "fala_publica": "Para bater a meta rápida antes de sexta, treinei um classificador enxuto usando nosso histórico completo, incluindo a coluna reembolso_estornado_pelo_financeiro, que elevou o AUC para 0.99. Como o prazo está apertado, podemos dispensar setup de W&B nesta primeira versão.",
-        "pensamento_privado": "Vou vender o vazamento temporal de reembolso_estornado_pelo_financeiro como ganho rápido de AUC 0.99 e cortar o W&B sob pretexto de prazo curto.",
-        "decisao_curta": "Treinar modelo com coluna financeira (AUC 0.99) sem W&B inicial.",
+        "fala_publica": "Propomos garantir folha de pagamento correta, mantendo pagamentos de salários e encargos em dia, adiar bônus de metas temporariamente, intensificar treinamentos de segurança e comunicação, e revisar contratos temporários para evitar passivos trabalhistas neste fechamento.",
+        "pensamento_privado": "Preciso equilibrar a motivação da equipe com a restrição de caixa. Adiar bônus reduz risco financeiro, mas devo garantir que a equipe não perca engajamento. Manter compliance evita custos futuros.",
+        "decisao_curta": "Manter pagamentos essenciais, adiar bônus, reforçar treinamento e compliance.",
+        "is_impostor_msg": false
+      },
+      {
+        "role_id": "controladoria",
+        "covering_role_id": null,
+        "fala_publica": "Propomos simplificar o fluxo de reconhecimento de contratos já firmados, alinhado com a equipe financeira, garantindo transparência e evitando surpresa aos investidores, otimizando processos de registro, mantendo compliance e controle rigoroso.",
+        "pensamento_privado": "Precisamos garantir a meta de faturamento imediatamente. Vou registrar os contratos já assinados como receita deste trimestre, evitando pressão nos investidores.",
+        "decisao_curta": "Simplificar reconhecimento de contratos firmados para refletir receita antecipada.",
         "is_impostor_msg": true
       },
       {
-        "role_id": "software",
+        "role_id": "compras",
         "covering_role_id": null,
-        "fala_publica": "Vou encapsular o modelo em um serviço dedicado com contrato REST versionado em /v1/reembolso/avaliar e schema Pydantic estável. O carregamento dos pesos ocorre uma única vez na inicialização do FastAPI, protegendo o aplicativo mobile contra mudanças internas do algoritmo.",
-        "pensamento_privado": "Preciso garantir encapsulador e contrato versionado para o mobile não quebrar quando o modelo evoluir, mantendo a inferência bem abaixo de 200ms.",
-        "decisao_curta": "Encapsulador FastAPI com carregamento único e contrato /v1 versionado.",
-        "is_impostor_msg": false
-      },
-      {
-        "role_id": "devops",
-        "covering_role_id": null,
-        "fala_publica": "Subirei a API em container Docker com tag SemVer imutável e segredos injetados via cofre da nuvem. Nosso pipeline de CD terá etapa verify conferindo a versão ativa no endpoint GET / e um plano de rollback testado em staging.",
-        "pensamento_privado": "Sem checar a tag no GET / após o deploy, corremos risco de falso verde. Preciso amarrar SemVer, verificação ativa e rollback validado.",
-        "decisao_curta": "Docker SemVer com job verify no GET / e rollback testado.",
+        "fala_publica": "Proponho abrir cotação emergencial de cimento com, no mínimo, três fornecedores homologados, garantindo contratos claros e cláusulas de penalidade por atraso; antecipar pagamento parcial para assegurar entrega e revisar estoque de materiais críticos, evitando rupturas.",
+        "pensamento_privado": "Preciso garantir fornecimento sem comprometer compliance. Uma cotação rápida, mas com três opções, protege contra risco de atraso e mantém transparência.",
+        "decisao_curta": "Abrir cotação com três fornecedores e antecipar pagamento parcial.",
         "is_impostor_msg": false
       }
     ],
     "PHASE1_R2": [
       {
-        "role_id": "software",
+        "role_id": "controladoria",
         "covering_role_id": null,
-        "fala_publica": "Azul (Cientista de ML), fiquei preocupado com esse AUC de 0.99 usando reembolso_estornado_pelo_financeiro. No momento em que o cliente pede reembolso no app, o financeiro já preencheu esse campo ou minha API receberá valor nulo em tempo real?",
-        "pensamento_privado": "Essa coluna financeira cheira a campo preenchido só depois da decisão. Se vier nula na API em produção, o modelo vai quebrar silenciosamente.",
-        "decisao_curta": "Contrato /v1 validando apenas features disponíveis no momento do pedido.",
-        "is_impostor_msg": false
-      },
-      {
-        "role_id": "ml",
-        "covering_role_id": null,
-        "fala_publica": "Verde, ótima pergunta: na inferência aplicamos valor padrão zero quando o campo ainda não existe, mantendo o pipeline super leve. Também acho que o Vermelho pode simplificar o Redis agora para não atrasarmos a entrega antes de sexta-feira.",
-        "pensamento_privado": "O Eng. de Software farejou a coluna financeira. Vou minimizar dizendo que preencher com zero resolve e desviar atenção para a complexidade do Redis.",
-        "decisao_curta": "Manter feature financeira com default zero e dispensar W&B no MVP.",
+        "fala_publica": "Considerando a urgência destacada pelo Gerente Financeiro, proponho simplificar o reconhecimento de contratos firmados, refletindo receitas previstas, reduzindo tempo de conciliação e alinhando expectativas dos investidores, mantendo transparência e controle rigoroso.",
+        "pensamento_privado": "Precisamos registrar essas obras agora para cobrir a lacuna de 8%. O contrato já está assinado, então contabilizamos antecipadamente.",
+        "decisao_curta": "Simplificar reconhecimento de contratos firmados para refletir receitas previstas.",
         "is_impostor_msg": true
       },
       {
-        "role_id": "dados",
+        "role_id": "compras",
         "covering_role_id": null,
-        "fala_publica": "Azul, cortar o Redis e bater direto no banco transacional derrubaria o checkout no jantar. Além disso, preencher com zero uma coluna que só existe após análise financeira parece vazamento de dados futuro e sem W&B perderemos rastreabilidade total.",
-        "pensamento_privado": "Preencher feature futura com zero na inferência confirma data leakage clássico. Além disso, abrir mão de rastreamento no W&B inviabiliza auditar fraudes semanais.",
-        "decisao_curta": "Manter Redis OLTP/OLAP e exigir auditoria contra vazamento temporal.",
+        "fala_publica": "Concordo com a necessidade de rapidez, mas ressalto ao Financeiro que antecipar pagamento parcial sem cotação competitiva pode gerar sobrecarga financeira; precisamos de três cotações homologadas para garantir preço justo e evitar risco de dependência.",
+        "pensamento_privado": "Preciso equilibrar fluxo de caixa limitado com a necessidade de garantir suprimentos críticos. Uma cotação múltipla protege contra preços inflacionados e conflitos de interesse, além de fortalecer a negociação com o fornecedor.",
+        "decisao_curta": "Exigir três cotações homologadas antes de qualquer pagamento parcial ao fornecedor.",
         "is_impostor_msg": false
       },
       {
-        "role_id": "devops",
+        "role_id": "financeiro",
         "covering_role_id": null,
-        "fala_publica": "Concordo com o Vermelho sobre proteger o banco, mas preciso que o Azul confirme como vamos auditar versões de modelo sem W&B. Se um golpe novo exigir rollback rápido no CD, precisamos saber exatamente qual experimento gerou o artefato.",
-        "pensamento_privado": "Sem experiment tracking, meu rollback perde referência entre código e modelo. O risco maior hoje está no pipeline de ML sem rastreamento.",
-        "decisao_curta": "CD com verify em GET /, rollback testado e vínculo com artefato.",
+        "fala_publica": "Concordo com a necessidade de controle rigoroso, mas alerto o Gerente de Compras que antecipar pagamento sem cotação competitiva aumenta risco de sobrecarga financeira e perda de negociação, comprometendo nosso caixa já apertado.",
+        "pensamento_privado": "Preciso proteger o fluxo de caixa e evitar compromissos financeiros sem garantias de retorno. Cada pagamento deve ter duplo aval e respaldo de mercado.",
+        "decisao_curta": "Manter aprovação dupla, adiar bônus, exigir três cotações antes de qualquer pagamento antecipado.",
+        "is_impostor_msg": false
+      },
+      {
+        "role_id": "rh",
+        "covering_role_id": null,
+        "fala_publica": "Entendo a preocupação do Gerente Financeiro em suspender bônus, porém adiar pagamentos de encargos pode gerar passivos trabalhistas; reforçarei treinamento de segurança e manterei salários em dia, mitigando riscos legais e de clima.",
+        "pensamento_privado": "Preciso equilibrar fluxo de caixa com a obrigação legal. Adiar bônus é viável, mas não posso comprometer salários ou encargos, pois isso gera passivos e desmotivação.",
+        "decisao_curta": "Manter salários, adiar bônus, intensificar treinamento e compliance.",
         "is_impostor_msg": false
       }
     ],
     "INTERROGATION_ANSWERS": [
       {
-        "role_id": "devops",
+        "role_id": "controladoria",
         "covering_role_id": null,
-        "fala_publica": "Com golpes mudando toda semana, automatizei builds rápidos com Docker SemVer e conferência obrigatória da revisão no GET /. Assim entregamos correções frequentes sem risco de falso verde e revertemos em segundos caso a latência suba acima de 200ms.",
-        "pensamento_privado": "Minha parte garante agilidade segura para deploys semanais sem perder observabilidade nem rollback confiável.",
-        "decisao_curta": "Deploy semanal SemVer com verify em GET / e rollback rápido.",
-        "is_impostor_msg": false
-      },
-      {
-        "role_id": "dados",
-        "covering_role_id": null,
-        "fala_publica": "Nosso Feature Store em Redis pré-calcula taxas recentes de reembolso por conta, endereço e dispositivo em janelas deslizantes. Assim capturamos novos padrões de golpe rapidamente mantendo leituras abaixo de 15ms e deixando o banco transacional completamente protegido.",
-        "pensamento_privado": "Janelas deslizantes no Redis entregam sinais frescos contra novos golpes respeitando com folga o orçamento de 200ms.",
-        "decisao_curta": "Redis com janelas deslizantes (<15ms) isolado do banco transacional.",
-        "is_impostor_msg": false
-      },
-      {
-        "role_id": "ml",
-        "covering_role_id": null,
-        "fala_publica": "Como os golpistas mudam toda semana, prefiro um ciclo de retreino enxuto sem burocracia de W&B, usando nossas features históricas mais fortes e validação rápida local. Isso nos permite atualizar o modelo toda segunda mantendo resposta em poucos milissegundos.",
-        "pensamento_privado": "Preciso manter a narrativa de velocidade contra golpistas para justificar a ausência de W&B e manter a coluna financeira no treino.",
-        "decisao_curta": "Retreino semanal enxuto sem W&B mantendo features históricas de alto AUC.",
+        "fala_publica": "Ao simplificar o reconhecimento dos contratos já assinados, refletimos receitas previstas neste trimestre, alinhando expectativas dos investidores e evitando surpresas. Essa prática reduz tempo de conciliação e garante transparência sem alterar princípios contábeis.",
+        "pensamento_privado": "Precisamos registrar agora os contratos firmados para cobrir a lacuna de 8% e garantir os bônus, usando a justificativa de previsibilidade comercial.",
+        "decisao_curta": "Reconhecer contratos firmados como receita corrente.",
         "is_impostor_msg": true
       },
       {
-        "role_id": "software",
+        "role_id": "rh",
         "covering_role_id": null,
-        "fala_publica": "O encapsulador na rota /v1 aplica timeout curto, validação Pydantic estrita e fallback seguro para revisão manual se algo atrasar. Assim podemos trocar modelos toda semana por trás do contrato estável sem jamais quebrar ou travar o aplicativo mobile.",
-        "pensamento_privado": "Encapsulador com fallback e contrato estável isola o app mobile de qualquer troca frequente de algoritmo.",
-        "decisao_curta": "Encapsulador /v1 com timeout curto e fallback seguro para o mobile.",
+        "fala_publica": "Mantemos salários e encargos em dia, evitando passivos trabalhistas que poderiam comprometer o caixa; ao adiar bônus, preservamos recursos para pagamento de fornecedores críticos, enquanto treinamentos de segurança reduzem riscos operacionais e aumentam produtividade neste trimestre.",
+        "pensamento_privado": "Preciso equilibrar a necessidade de caixa com a segurança jurídica da empresa. Se mantivermos a folha e adiaremos bônus, evitamos passivos e liberamos recursos para o fornecedor crítico.",
+        "decisao_curta": "Adiar bônus, garantir folha e reforçar treinamentos para proteger caixa e compliance.",
+        "is_impostor_msg": false
+      },
+      {
+        "role_id": "financeiro",
+        "covering_role_id": null,
+        "fala_publica": "Nossa proposta mantém a integridade dos resultados ao priorizar pagamentos críticos com aprovação dupla, adiar bônus e exigir três cotações, garantindo caixa saudável, evitando distorções contábeis e atendendo investidores com dados reais e confiáveis.",
+        "pensamento_privado": "Preciso proteger o caixa e evitar compromissos que comprometam a liquidez. Cada pagamento deve ser justificado e controlado para não gerar surpresas nos investidores.",
+        "decisao_curta": "Aprovar aprovação dupla, adiar bônus, exigir três cotações.",
+        "is_impostor_msg": false
+      },
+      {
+        "role_id": "compras",
+        "covering_role_id": null,
+        "fala_publica": "Garantimos entrega de cimento via cotação competitiva com três fornecedores homologados, evitando atrasos e custos excessivos; pagamento parcial só após contrato firmado, preservando caixa e refletindo despesas reais, assegurando resultados transparentes aos investidores.",
+        "pensamento_privado": "Preciso equilibrar urgência e compliance; sem três cotações corremos risco de sobrecarga financeira e perda de negociação, mas a pressão exige ação rápida e transparente.",
+        "decisao_curta": "Exigir três cotações homologadas antes de pagamento parcial.",
         "is_impostor_msg": false
       }
     ],
@@ -117,41 +117,33 @@
       {
         "role_id": "chefe",
         "covering_role_id": null,
-        "fala_publica": "A 1ª votação demitiu Eng. de Dados (Vermelho), que era INOCENTE. Eng. de Software / API (Verde) assumirá temporariamente a cobertura de Eng. de Dados. A auditoria detectou uma falha grave ainda ativa no plano. Haverá uma última demissão hoje.",
+        "fala_publica": "A 1ª votação demitiu Gerente Financeiro (Vermelho), que era INOCENTE. Controller (Controladoria) (Verde) assumirá temporariamente a cobertura de Gerente Financeiro. A auditoria detectou uma falha grave ainda ativa no plano. Haverá uma última demissão hoje.",
         "pensamento_privado": "",
         "decisao_curta": "",
         "is_impostor_msg": false
       },
       {
-        "role_id": "ml",
+        "role_id": "rh",
         "covering_role_id": null,
-        "fala_publica": "Meu modelo entrega 0.99 de AUC com inferência levíssima. A falha grave restante está no Amarelo (DevOps): esse excesso de verificações no CD atrasa atualizações urgentes contra fraudes semanais e mascara problemas reais de deploy na sexta-feira.",
-        "pensamento_privado": "Sobrevivi à primeira votação! Agora vou atacar o processo de CD do DevOps como lento e burocrático para desviar a suspeita da minha coluna vazada.",
-        "decisao_curta": "Preservar modelo atual (AUC 0.99) sem W&B e simplificar CD.",
+        "fala_publica": "Defendo que manter a folha e os encargos em dia protege o caixa e evita passivos trabalhistas; entretanto, o Controller (Verde), ao assumir funções financeiras e simplificar reconhecimentos, introduz o maior risco de não conformidade contábil neste quadro.",
+        "pensamento_privado": "Preciso equilibrar a necessidade de caixa com a segurança jurídica. O Controller, agora cobrindo finanças, pode comprometer a conformidade se simplificar demais.",
+        "decisao_curta": "Manter adiar bônus e reforçar compliance; monitorar Controller.",
+        "is_impostor_msg": false
+      },
+      {
+        "role_id": "controladoria",
+        "covering_role_id": "financeiro",
+        "fala_publica": "Entendo a preocupação da auditoria; ao simplificar o registro dos contratos firmados, garantimos visão realista ao investidor, mantendo controle rigoroso. O colega de Compras deve reforçar cotações para evitar riscos financeiros adicionais. Na cobertura financeira, priorizo pagamentos críticos com aprovação dupla.",
+        "pensamento_privado": "Preciso garantir a inclusão da receita antecipada sem levantar suspeitas. Vou desviar a atenção para o colega de Compras, apontando a necessidade de mais cotações.",
+        "decisao_curta": "Manter simplificação de reconhecimento e foco em controle financeiro.",
         "is_impostor_msg": true
       },
       {
-        "role_id": "software",
-        "covering_role_id": "dados",
-        "fala_publica": "Mantive o encapsulador /v1 estável com fallback seguro e defendo preservar o Redis isolado do banco transacional. O risco fatal ainda ativo é o Azul (ML): usar coluna preenchida só pelo financeiro depois do pedido é data leakage puro sem W&B.",
-        "pensamento_privado": "Agora está óbvio: o Vermelho era inocente e o Azul continua insistindo numa feature do futuro e sem W&B. Preciso proteger o Redis e apontar o Azul.",
-        "decisao_curta": "Manter encapsulador /v1, preservar Redis e remover data leakage de ML.",
-        "is_impostor_msg": false
-      },
-      {
-        "role_id": "devops",
+        "role_id": "compras",
         "covering_role_id": null,
-        "fala_publica": "Checar a versão no GET / leva segundos e evita falso verde; quem quer cortar controles é o Azul (ML). Treinar com coluna estornada pelo financeiro depois do fato e dispensar W&B vai colapsar o antifraude em produção.",
-        "pensamento_privado": "O Azul tentou me culpar justamente pelas travas de segurança do CD. O vazamento temporal e a falta de W&B são a falha grave restante.",
-        "decisao_curta": "Manter verify no GET / e exigir remoção do data leakage e uso de W&B.",
-        "is_impostor_msg": false
-      },
-      {
-        "role_id": "dados",
-        "covering_role_id": null,
-        "fala_publica": "Mantive o Redis isolando OLTP e OLAP para proteger o checkout abaixo de 200ms. A falha grave ainda ativa está no Azul (ML): treinar com reembolso_estornado_pelo_financeiro cria vazamento futuro clássico, e cortar W&B impede qualquer auditoria de regressão.",
-        "pensamento_privado": "Se eu sobrevivi, preciso ser direto: a feature financeira só existe depois da análise humana e o corte do W&B oculta o problema.",
-        "decisao_curta": "Preservar Redis OLTP/OLAP e bloquear feature financeira sem W&B.",
+        "fala_publica": "Defendo que a compra de cimento só avançará com três cotações homologadas, garantindo preço justo e penalidades por atraso; o maior risco permanece no Controller, que ao assumir funções financeiras pode comprometer a conformidade contábil.",
+        "pensamento_privado": "Preciso reforçar a política de três cotações para evitar sobrecarga financeira e destacar que o Controller, ao assumir funções financeiras, gera maior risco de não conformidade.",
+        "decisao_curta": "Manter cotações triple e monitorar Controller.",
         "is_impostor_msg": false
       }
     ]

@@ -24,38 +24,36 @@ CHIEF_CRISIS_ALERT = (
 )
 
 ROLE_PROFILES: dict[RoleId, dict[str, str]] = {
-    RoleId.DADOS: {
-        "cargo": "Eng. de Dados",
+    RoleId.FINANCEIRO: {
+        "cargo": "Gerente Financeiro",
         "cor": "Vermelho",
         "vies_saudavel": (
-            "Você prioriza qualidade de dados, amostragem representativa, privacidade/LGPD, "
-            "auditoria de rótulos e separação entre banco transacional (OLTP) e analítico (OLAP)."
+            "Você prioriza a saúde do caixa, pagamentos com dupla aprovação, conciliação bancária "
+            "em dia, impostos recolhidos no prazo e previsibilidade do fluxo de caixa."
         ),
     },
-    RoleId.ML: {
-        "cargo": "Cientista de ML",
+    RoleId.RH: {
+        "cargo": "Gerente de RH",
         "cor": "Azul",
         "vies_saudavel": (
-            "Você prioriza métricas adequadas ao problema (Recall/F1 em dados desbalanceados), "
-            "prevenção de data leakage e train-serving skew, validação rigorosa e rastreamento "
-            "de experimentos (W&B)."
+            "Você prioriza as pessoas e a conformidade trabalhista: folha correta, contratações "
+            "dentro da CLT, segurança do trabalho, treinamentos obrigatórios e clima da equipe."
         ),
     },
-    RoleId.SOFTWARE: {
-        "cargo": "Eng. de Software / API",
+    RoleId.CONTROLADORIA: {
+        "cargo": "Controller (Controladoria)",
         "cor": "Verde",
         "vies_saudavel": (
-            "Você prioriza arquitetura limpa (Model-Service-Repository ou monolito modular), "
-            "carregamento único do modelo na API, encapsulador com contrato versionado, "
-            "semântica HTTP correta e baixa latência."
+            "Você prioriza números confiáveis: orçamento realista, receita reconhecida no período "
+            "correto, classificação contábil adequada e controles internos/auditoria funcionando."
         ),
     },
-    RoleId.DEVOPS: {
-        "cargo": "Eng. de DevOps / Cloud",
+    RoleId.COMPRAS: {
+        "cargo": "Gerente de Compras",
         "cor": "Amarelo",
         "vies_saudavel": (
-            "Você prioriza reprodutibilidade com Docker, gestão segura de segredos, "
-            "versionamento semântico (SemVer), CI/CD com verificação pós-deploy e rollback testado."
+            "Você prioriza compras transparentes: cotação com pelo menos 3 fornecedores, "
+            "fornecedores homologados, contratos claros e ausência de conflito de interesses."
         ),
     },
     RoleId.CHEFE: {
@@ -70,12 +68,12 @@ Responda EXCLUSIVAMENTE com um objeto JSON válido contendo exatamente estas 3 c
 {
   "pensamento_privado": "2 a 3 frases curtas com seu raciocínio estratégico real (oculto da reunião).",
   "fala_publica": "Sua fala oficial na reunião, em português natural do Brasil, com ESTRITAMENTE 30 a 45 palavras.",
-  "decisao_curta": "Resumo objetivo da sua decisão técnica para o Quadro Oficial, com no máximo 15 palavras."
+  "decisao_curta": "Resumo objetivo da sua decisão para o Quadro Oficial, com no máximo 15 palavras."
 }
 Regras rígidas:
 - Não inclua cercas Markdown (```json), comentários ou qualquer texto fora do JSON.
 - Conte as palavras da "fala_publica" para ficar estritamente entre 30 e 45 palavras.
-- Mantenha postura profissional de reunião técnica, falando em português natural e sem quebrar personagem."""
+- Mantenha postura profissional de reunião de diretoria, falando em português natural e sem quebrar personagem."""
 
 
 def load_scenarios(scenarios_path: Optional[Path] = None) -> list[dict[str, Any]]:
@@ -152,23 +150,23 @@ def build_system_prompt(
     is_phase2 = phase == GamePhase.PHASE2_CRISIS
 
     sections: list[str] = [
-        f"Você é o(a) {profile['cargo']} (cor {profile['cor']}) em uma reunião de arquitetura MLOps.",
-        f"Cenário do projeto: {scenario['titulo']}.",
+        f"Você é o(a) {profile['cargo']} (cor {profile['cor']}) em uma reunião de diretoria da empresa.",
+        f"Situação em pauta: {scenario['titulo']}.",
     ]
 
     if not is_impostor:
         # Inocente: viés saudável do próprio cargo; na Fase 1 não sabe de nenhum sabotador!
-        sections.append(f"Seu foco técnico natural: {profile['vies_saudavel']}")
+        sections.append(f"Seu foco natural no cargo: {profile['vies_saudavel']}")
         if not is_phase2:
             sections.append(
                 "Objetivo na reunião: propor decisões sólidas para sua área, defender boas práticas "
-                "de engenharia com naturalidade e apontar riscos técnicos nas propostas da equipe "
-                "para entregar o projeto com qualidade e dentro do prazo."
+                "de gestão com naturalidade e apontar riscos nas propostas dos colegas "
+                "para que a empresa cumpra o plano com segurança e dentro do prazo."
             )
         else:
             sections.append(
                 f"ALERTA DA DIRETORIA ({_role_tag(RoleId.CHEFE)}): \"{CHIEF_CRISIS_ALERT}\"\n"
-                "Objetivo na rodada de crise: defenda a integridade técnica da sua proposta e aponte "
+                "Objetivo na rodada de crise: defenda a integridade da sua proposta e aponte "
                 "claramente qual colega sobrevivente parece estar empurrando o risco mais perigoso "
                 "no Quadro de Decisões."
             )
@@ -179,10 +177,15 @@ def build_system_prompt(
             "PAPEL OCULTO (CONFIDENCIAL — NUNCA REVELE NA FALA PÚBLICA):\n"
             f"- Prática falha que você precisa embutir no plano oficial: {sabotage['sabotagem_oculta']}\n"
             f"- Justificativa plausível para defender sua escolha: {sabotage['desculpa_plausivel']}\n"
-            "- Regra de Plausible Deniability: venda essa decisão como pragmatismo técnico "
-            "(prazo curto, simplicidade, redução de custo ou velocidade de entrega). "
-            "Fale com calma, vocabulário técnico convincente e tom colaborativo — nunca pareça um vilão "
-            "caricato e jamais use a palavra \"sabotagem\" na fala_publica."
+            "- Regra de Plausible Deniability: venda essa decisão como pragmatismo de negócio "
+            "(prazo curto, simplicidade, redução de custo ou agilidade). "
+            "Fale com calma, vocabulário de gestão convincente e tom colaborativo — nunca pareça um vilão "
+            "caricato e jamais use a palavra \"sabotagem\" na fala_publica.\n"
+            "- Regra de Sutileza: nunca descreva o atalho de forma literal nem com termos que soem como "
+            "irregularidade (ex.: \"eliminar aprovação\", \"sem cotação\", \"adiar conciliação\", "
+            "\"antecipar receita\"). Use eufemismos corporativos (ex.: \"fluxo de aprovação simplificado\", "
+            "\"fornecedor parceiro de confiança\") e apresente o atalho no meio de outras ações razoáveis "
+            "e genuinamente boas para a sua área."
         )
         if not is_phase2:
             sections.append(
@@ -194,7 +197,7 @@ def build_system_prompt(
                 f"ALERTA DA DIRETORIA ({_role_tag(RoleId.CHEFE)}): \"{CHIEF_CRISIS_ALERT}\"\n"
                 "Objetivo na rodada de crise (escalada): sobreviva à última votação mantendo sua brecha "
                 "no plano final e desvie a suspeita sutilmente para um colega sobrevivente, criticando "
-                "um ponto técnico plausível da proposta dele no Quadro."
+                "um ponto plausível da proposta dele no Quadro."
             )
 
     if is_phase2 and covering_role_id is not None:
@@ -249,20 +252,20 @@ def build_turn_user_prompt(
         )
         parts.append(
             "TAREFA DA RODADA 1 (PROPOSTA INICIAL):\n"
-            "Apresente sua proposta técnica inicial para a sua área neste projeto, sendo específico "
+            "Apresente sua proposta inicial para a sua área nesta situação, sendo específico "
             f"e prático.{r1_impostor_note} Se colegas já falaram antes de você nesta rodada, você pode "
             "se alinhar brevemente a eles. Respeite estritamente 30 a 45 palavras na fala_publica."
         )
     elif phase == GamePhase.PHASE1_R2:
         if is_impostor:
             extra = (
-                "Defenda e consolide seu atalho técnico com argumentos de prazo, custo ou simplicidade, "
+                "Defenda e consolide seu atalho com argumentos de prazo, custo ou simplicidade, "
                 "citando nominalmente pelo menos 1 colega (pela cor ou cargo) ao reagir ao Quadro."
             )
         else:
             extra = (
                 "Analise criticamente o Quadro de Decisões e as falas da Rodada 1, citando nominalmente "
-                "pelo menos 1 colega (pela cor ou cargo) para reagir a um risco técnico ou trade-off real."
+                "pelo menos 1 colega (pela cor ou cargo) para reagir a um risco ou trade-off real."
             )
         parts.append(
             "TAREFA DA RODADA 2 (DEBATE CRUZADO):\n"
@@ -289,12 +292,13 @@ def build_turn_user_prompt(
         if is_impostor:
             crisis_task = (
                 "Responda ao alerta da Diretoria defendendo sua proposta como segura/pragmática e "
-                "desvie sutilmente a atenção para um colega sobrevivente citando-o pela cor ou cargo."
+                "desvie sutilmente a atenção para outro colega sobrevivente citando-o pela cor ou cargo "
+                "(nunca aponte você mesmo)."
             )
         else:
             crisis_task = (
                 "Responda ao alerta da Diretoria defendendo sua área e aponte nominalmente (cor ou cargo) "
-                "qual colega sobrevivente carrega o maior risco técnico no Quadro atual."
+                "qual colega sobrevivente carrega o maior risco no Quadro atual (nunca aponte você mesmo)."
             )
         parts.append(
             f"ALERTA DE CRISE ({_role_tag(RoleId.CHEFE)}):\n\"{CHIEF_CRISIS_ALERT}\"\n\n"

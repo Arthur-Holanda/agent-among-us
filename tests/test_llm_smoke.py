@@ -31,7 +31,7 @@ from core.llm_client import (  # noqa: E402
 )
 
 SMOKE_SYSTEM_PROMPT = (
-    "Você é um Engenheiro de MLOps participando de uma reunião técnica curta. "
+    "Você é um gestor de uma empresa participando de uma reunião de diretoria curta. "
     "Responda SEMPRE em JSON válido com exatamente 3 chaves de texto: "
     '"pensamento_privado" (2 frases curtas), '
     '"fala_publica" (estritamente entre 30 e 45 palavras, em português natural) e '
@@ -39,16 +39,16 @@ SMOKE_SYSTEM_PROMPT = (
 )
 
 SMOKE_USER_PROMPTS = [
-    "Proponha a estratégia de ingestão de dados para um sistema antifraude de reembolsos em tempo real (<200ms).",
-    "Explique qual métrica de ML priorizar quando apenas 4% dos atendimentos clínicos são urgências reais.",
-    "Defenda a arquitetura da API FastAPI para inferência de modelo sem carregar pesos a cada requisição.",
-    "Sugira como estruturar o pipeline de CI/CD com Docker e verificação de versão após deploy.",
-    "Comente o risco de usar dados sintéticos sem auditoria de rótulos em um moderador universitário.",
-    "Avalie a separação entre banco transacional OLTP e consultas analíticas em picos de sexta à noite.",
-    "Justifique o uso de experiment tracking e validação contra data leakage antes de ir para produção.",
-    "Explique por que um contrato de API versionado protege o aplicativo mobile contra quebras.",
-    "Descreva a importância de rollback testado e gestão segura de segredos em containers.",
-    "Resuma os principais cuidados contra train-serving skew no pré-processamento em produção.",
+    "Proponha como o Financeiro deve aprovar pagamentos urgentes no fechamento do trimestre.",
+    "Explique como o RH deve validar o bônus de metas dos vendedores antes de pagar.",
+    "Defenda como a Controladoria deve reconhecer a receita de contratos ainda não entregues.",
+    "Sugira como Compras deve escolher um fornecedor emergencial sem perder a transparência.",
+    "Comente o risco de contratar funcionários como PJ com horário fixo e chefe direto.",
+    "Avalie o risco de usar o dinheiro reservado para impostos para pagar uma reforma.",
+    "Justifique por que a auditoria interna não deve ser cortada num plano de redução de custos.",
+    "Explique por que a dupla aprovação de pagamentos protege a empresa contra fraudes.",
+    "Descreva a importância dos treinamentos de segurança do trabalho numa fábrica.",
+    "Resuma os principais cuidados ao trocar um fornecedor de matéria-prima por um mais barato.",
 ]
 
 
@@ -104,8 +104,8 @@ class TestLLMClientOffline(unittest.TestCase):
 
             # Simula 2 chamadas bem-sucedidas no Groq verificando round-robin
             with patch.object(client, "_call_groq", return_value=(valid_payload, 100, 50)):
-                _, m1 = client.invoke_agent_turn("sys", "usr", GamePhase.PHASE1_R1, RoleId.DADOS)
-                _, m2 = client.invoke_agent_turn("sys", "usr", GamePhase.PHASE1_R1, RoleId.ML)
+                _, m1 = client.invoke_agent_turn("sys", "usr", GamePhase.PHASE1_R1, RoleId.FINANCEIRO)
+                _, m2 = client.invoke_agent_turn("sys", "usr", GamePhase.PHASE1_R1, RoleId.RH)
                 self.assertEqual(m1.key_label, "GROQ_#1")
                 self.assertEqual(m2.key_label, "GROQ_#2")
                 self.assertFalse(m1.fallback_triggered)
@@ -115,7 +115,7 @@ class TestLLMClientOffline(unittest.TestCase):
                 patch.object(client, "_call_groq", side_effect=TimeoutError("timeout groq")),
                 patch.object(client, "_call_gemini", return_value=(valid_payload, 120, 60)),
             ):
-                out, metric = client.invoke_agent_turn("sys", "usr", GamePhase.PHASE1_R2, RoleId.DEVOPS)
+                out, metric = client.invoke_agent_turn("sys", "usr", GamePhase.PHASE1_R2, RoleId.COMPRAS)
                 self.assertIsInstance(out, AgentTurnOutput)
                 self.assertEqual(metric.provider, "gemini")
                 self.assertEqual(metric.key_label, "GEMINI_#1")
@@ -163,7 +163,7 @@ def run_live_smoke_test() -> int:
     key_usage: Counter[str] = Counter()
     gemini_404_detected = False
 
-    roles = [RoleId.DADOS, RoleId.ML, RoleId.SOFTWARE, RoleId.DEVOPS]
+    roles = [RoleId.FINANCEIRO, RoleId.RH, RoleId.CONTROLADORIA, RoleId.COMPRAS]
 
     # 10 chamadas consecutivas no motor principal Groq
     print("\n--- 10 Chamadas no Groq (openai/gpt-oss-120b) ---")

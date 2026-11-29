@@ -1,4 +1,4 @@
-"""Contratos de dados imutáveis e Enums centrais do Among Us dos Agentes (MLOps).
+"""Contratos de dados imutáveis e Enums centrais do Among Us dos Agentes.
 
 Atenção: Este módulo define o contrato central do projeto. Telas, prompts,
 orquestrador e encapsulador de LLMs devem usar exclusivamente estes schemas.
@@ -13,20 +13,20 @@ from pydantic import BaseModel, ConfigDict
 
 
 class RoleId(str, Enum):
-    """Os 4 suspeitos do ciclo de vida de MLOps + Controlador Determinístico."""
+    """Os 4 suspeitos (setores da empresa) + Controlador Determinístico (Diretoria)."""
 
-    DADOS = "dados"
-    ML = "ml"
-    SOFTWARE = "software"
-    DEVOPS = "devops"
+    FINANCEIRO = "financeiro"
+    RH = "rh"
+    CONTROLADORIA = "controladoria"
+    COMPRAS = "compras"
     CHEFE = "chefe"
 
 
 SUSPECT_ROLES: tuple[RoleId, ...] = (
-    RoleId.DADOS,
-    RoleId.ML,
-    RoleId.SOFTWARE,
-    RoleId.DEVOPS,
+    RoleId.FINANCEIRO,
+    RoleId.RH,
+    RoleId.CONTROLADORIA,
+    RoleId.COMPRAS,
 )
 
 

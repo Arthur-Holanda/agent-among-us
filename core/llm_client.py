@@ -1,4 +1,4 @@
-"""Encapsulador de LLMs para o Among Us dos Agentes (MLOps).
+"""Encapsulador de LLMs para o Among Us dos Agentes.
 
 Responsabilidades:
 - Carregamento híbrido de credenciais e configurações (os.environ via python-dotenv
@@ -32,10 +32,10 @@ try:
 except ImportError:  # pragma: no cover - fallback usado apenas antes da Etapa 2
 
     class RoleId(str, Enum):
-        DADOS = "dados"
-        ML = "ml"
-        SOFTWARE = "software"
-        DEVOPS = "devops"
+        FINANCEIRO = "financeiro"
+        RH = "rh"
+        CONTROLADORIA = "controladoria"
+        COMPRAS = "compras"
         CHEFE = "chefe"
 
     class GamePhase(str, Enum):
@@ -347,7 +347,7 @@ class LLMClient:
         system_prompt: str,
         user_prompt: str,
         phase: GamePhase = GamePhase.PHASE1_R1,
-        role_id: RoleId = RoleId.DADOS,
+        role_id: RoleId = RoleId.FINANCEIRO,
         *,
         force_gemini: bool = False,
     ) -> tuple[AgentTurnOutput, CallMetric]:

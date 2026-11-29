@@ -1,4 +1,8 @@
-# 🛠️ Guia de Engenharia e Execução por Etapas — Among Us dos Agentes (MLOps)
+# 🛠️ Guia de Engenharia e Execução por Etapas — Among Us dos Agentes (Sabotador na Empresa)
+
+> **Mudança de cenário (decisão da equipe):** a história do jogo saiu de uma equipe de MLOps e passou para a **diretoria de uma empresa**, com os setores **Financeiro, RH, Controladoria e Compras**. O motivo: diálogos sobre MLOps ficavam técnicos demais para a plateia e geravam pistas fracas, enquanto sabotagens de empresa (pagamento sem dupla aprovação, receita antecipada, fornecedor sem cotação...) são fáceis de entender e de investigar.
+>
+> **Onde está o MLOps agora:** na engenharia do próprio sistema multiagente, e não no assunto da conversa: encapsulador de LLM com round-robin e fallback (Etapa 1), contratos de dados (Etapa 2), engenharia e versionamento de prompts (Etapa 3), controlador determinístico e Plano C offline (Etapa 4), tracing de `pensamento_privado`, métricas de latência/tokens/fallback (Etapa 9) e deploy (Etapa 10).
 
 > **INSTRUÇÕES CRÍTICAS PARA O AGENTE DE IA (Antigravity / Gemini / Neon):**
 > 1. **Execução Supervisionada por Etapas:** Você está construindo este projeto em conjunto com dois desenvolvedores humanos que sincronizam o código via Git. **NUNCA** tente gerar todas as etapas de uma só vez. Execute **apenas a etapa solicitada pelo humano no turno atual**, valide se os arquivos criados/editados funcionam sem erros de sintaxe ou importação e aguarde a aprovação humana antes de avançar.
@@ -32,12 +36,12 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 * [x] **Etapa 1:** Setup de Dependências, Assets, `.env.example` e Encapsulador de LLMs (`core/llm_client.py` + `tests/test_llm_smoke.py`)
 * [x] **Etapa 2:** Contratos de Dados Pydantic e Estado Global Singleton (`core/models.py`, `core/store.py` + `tests/test_store.py`)
 * [x] **Etapa 3:** Base de Cenários/Sabotagens e Engenharia de Prompts (`data/scenarios.json` e `core/prompts.py`)
-* [ ] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
+* [x] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
 * [ ] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
 * [ ] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
 * [ ] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
 * [ ] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
-* [ ] **Etapa 9:** Painel Final de Auditoria MLOps — Tela 6 (`/Auditoria`) *(paralelizável)*
+* [ ] **Etapa 9:** Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`) *(paralelizável)*
 * [ ] **Etapa 10:** Revisão de Segurança, Teste de Carga/Ponta a Ponta e Deploy Público
 
 ---
@@ -55,10 +59,10 @@ among-us-agentes/
 ├── SPEC.md                      # Este documento de especificação e progresso
 ├── app.py                       # Ponto de entrada e roteador st.navigation (position="hidden")
 ├── assets/
-│   ├── Red.png                  # Eng. de Dados (~150x150px)
-│   ├── Blue.png                 # Cientista de ML (~150x150px)
-│   ├── Green.png                # Eng. de Software / API (~150x150px)
-│   ├── Yellow.png               # Eng. de DevOps / Cloud (~150x150px)
+│   ├── Red.png                  # Gerente Financeiro (~150x150px)
+│   ├── Blue.png                 # Gerente de RH (~150x150px)
+│   ├── Green.png                # Controller / Controladoria (~150x150px)
+│   ├── Yellow.png               # Gerente de Compras (~150x150px)
 │   └── Cyan.png                 # Diretoria / Controlador Determinístico (~150x150px)
 ├── data/
 │   ├── scenarios.json           # 3 cenários inéditos, 12 sabotagens e 4 perguntas fixas/cenário
@@ -179,13 +183,13 @@ Implementar o **Encapsulador de LLM** (`LLMClient`) — exemplo real do padrão 
 
 Implementar com `enum.Enum` e `pydantic.BaseModel`:
 
-1. **`RoleId(str, Enum)`** — Os 4 suspeitos (ciclo de vida de MLOps) + Controlador Determinístico:
+1. **`RoleId(str, Enum)`** — Os 4 suspeitos (setores da empresa) + Controlador Determinístico:
 
 
-* `DADOS = "dados"` (`Red.png` — Eng. de Dados)
-* `ML = "ml"` (`Blue.png` — Cientista de ML)
-* `SOFTWARE = "software"` (`Green.png` — Eng. de Software / API)
-* `DEVOPS = "devops"` (`Yellow.png` — Eng. de DevOps / Cloud)
+* `FINANCEIRO = "financeiro"` (`Red.png` — Gerente Financeiro)
+* `RH = "rh"` (`Blue.png` — Gerente de RH)
+* `CONTROLADORIA = "controladoria"` (`Green.png` — Controller / Controladoria)
+* `COMPRAS = "compras"` (`Yellow.png` — Gerente de Compras)
 * `CHEFE = "chefe"` (`Cyan.png` — Diretoria / Controlador Determinístico — **fora da votação**)
 
 
@@ -253,13 +257,13 @@ Implementar a classe `GameStore` como Singleton global via `@st.cache_resource` 
 * `votes: dict[str, dict[str, str]]` (Urnas isoladas: `"scenario"`, `"interrogation"`, `"vote_1"`, `"vote_2"` mapeando `{player_id: choice}`)
 * `scenario_id: Optional[str] = None`
 * `impostor_role: Optional[RoleId] = None`
-* `alive_roles: list[RoleId]` (Inicialmente `[DADOS, ML, SOFTWARE, DEVOPS]`)
+* `alive_roles: list[RoleId]` (Inicialmente `[FINANCEIRO, RH, CONTROLADORIA, COMPRAS]`)
 * `fired_roles: list[RoleId] = []`
 * `covering_map: dict[RoleId, RoleId] = {}` (Sobrevivente -> cargo demitido que está cobrindo)
 * `selected_question: Optional[str] = None`
 * `messages: list[ChatMessage] = []`
 * `visible_messages_count: int = 0` (Controla a revelação 1 fala por vez no telão)
-* `decision_board: dict[RoleId, str]` (Os 4 cards fixos do Blackboard: Dados, ML, Software, DevOps)
+* `decision_board: dict[RoleId, str]` (Os 4 cards fixos do Blackboard: Financeiro, RH, Controladoria, Compras)
 * `metrics: list[CallMetric] = []`
 * `vote_1_summary: dict[str, int] = {}`, `vote_2_summary: dict[str, int] = {}`
 * `vote_1_outcome: Optional[str] = None` (`"HIT_IMPOSTOR"`, `"FIRED_INNOCENT"`, `"TIE"`)
@@ -295,51 +299,25 @@ Implementar a classe `GameStore` como Singleton global via `@st.cache_resource` 
 
 #### 3.1. Arquivo `data/scenarios.json`
 
-Estruturar os **3 cenários inéditos** (sem repetir os exemplos diretos das aulas), cada um contendo `id`, `titulo`, `resumo_curto` (1 linha para celular), `briefing_completo`, `perguntas_interrogatorio` (4 arquétipos fixos: Prazo, Falha em Produção, Confronto Direto e Domínio) e `sabotagens` (matriz completa de **12 sabotagens** indexadas por `dados`, `ml`, `software`, `devops`, cada uma com 4 campos fixos: `sabotagem_oculta`, `desculpa_plausivel`, `conceito_mlops_violado` e `consequencia_post_mortem`):
+Estruturar os **3 cenários de empresa**, cada um contendo `id`, `titulo`, `resumo_curto` (1 linha para celular), `briefing_completo`, `perguntas_interrogatorio` (4 arquétipos fixos: Prazo, Pior Cenário, Confronto Direto e Domínio) e `sabotagens` (matriz completa de **12 sabotagens** indexadas por `financeiro`, `rh`, `controladoria`, `compras`, cada uma com 4 campos fixos: `sabotagem_oculta`, `desculpa_plausivel`, `controle_violado` e `consequencia_post_mortem`):
 
-1. **`clinica_popular` — Triagem de Prioridade em Clínica Popular:** Classificar pedidos de exames/sintomas entre rotina e urgência (apenas 4% urgências, LGPD, resposta <1s na recepção).
-* `dados`: Amostragem por conveniência só com prontuários particulares + salvar CPF/sintomas em CSV sem anonimizar (viola amostragem e privacidade).
+1. **`fechamento_trimestre` — Fechamento do Trimestre sob Pressão:** Rede de materiais de construção precisa fechar o balanço em 5 dias, com a meta 8% abaixo, caixa apertado e investidores cobrando.
+* `financeiro`: Liberar pagamentos com aprovação de uma só pessoa e adiar a conciliação bancária (viola segregação de funções e conciliação).
+* `rh`: Pagar o bônus de metas com base em planilha informal, antes da apuração oficial (viola validação de remuneração variável).
+* `controladoria`: Registrar como receita do trimestre contratos que só serão entregues no próximo (viola regime de competência).
+* `compras`: Contrato emergencial de 12 meses com fornecedor novo, sem cotação nem checagem (viola cotação e homologação de fornecedores).
 
+2. **`nova_filial` — Abertura de Nova Filial em 60 Dias:** Rede de farmácias precisa reformar o imóvel, contratar 40 pessoas e comprar estoque com orçamento fixo.
+* `financeiro`: Usar o dinheiro reservado para impostos para cobrir a reforma (viola separação do caixa de obrigações fiscais).
+* `rh`: Contratar os 40 funcionários como PJ, com horário fixo e chefe direto (viola a legislação trabalhista — pejotização).
+* `controladoria`: Classificar despesas do dia a dia como investimento da obra para inflar o lucro (viola classificação OPEX vs. CAPEX).
+* `compras`: Contratar a construtora de um parente sem declarar o parentesco nem cotar (viola conflito de interesses e concorrência).
 
-* `ml`: Usar apenas Acurácia (96% chutando rotina) e ignorar Recall/F1 e desbalanceamento (viola métricas para classes desbalanceadas).
-
-
-* `software`: Carregar modelo pesado dentro da rota `POST /predict` do FastAPI e misturar SQL no Controller (viola Model-Service-Repository e carregamento único).
-
-
-* `devops`: Subir imagem pública no GHCR contendo `.env` com credenciais e usar tag `:latest` sem aprovação humana no CD (viola gestão de segredos, SemVer e entrega contínua).
-
-
-
-
-2. **`antifraude_delivery` — Antifraude em Tempo Real de Reembolsos (Delivery):** Decidir em <200ms no pico de sexta à noite se um pedido de reembolso é golpe ou legítimo, com golpistas mudando tática toda semana.
-* `dados`: Rodar queries analíticas (OLAP) direto no banco de produção a cada pedido em vez de cache/Feature Store (viola separação OLTP vs. OLAP).
-
-
-* `ml`: Usar coluna `reembolso_estornado_pelo_financeiro` no treino (vazamento futuro) e dispensar rastreamento no W&B (viola data leakage e experiment tracking).
-
-
-* `software`: Expor saída bruta interna do modelo direto para o app mobile sem encapsulador nem contrato versionado (viola encapsulador e contrato estável).
-
-
-* `devops`: Dispensar conferência da tag de versão no `GET /` durante o job `verify` e omitir rollback testado (viola verificação de revisão no CD — risco de falso verde).
-
-
-
-
-3. **`moderador_campus` — Moderador Automático em Rede Social Universitária:** Filtrar golpes, spam e assédio em 5 mil posts/dia com poucos dados rotulados e muitas gírias estudantis.
-* `dados`: Gerar 10 mil textos sintéticos multiplicando 15 exemplos iniciais com erros de rótulo sem quarentena de qualidade (viola cuidados de data augmentation e auditoria).
-
-
-* `ml`: Aplicar pré-processamento diferente na inferência e treinar 200 épocas sem validação nem `EarlyStopping` (viola *train-serving skew* e callbacks contra overfitting).
-
-
-* `software`: Dividir sistema pequeno logo em 6 microsserviços independentes usando rota `GET` com corpo JSON (viola monolito modular vs. microsserviços prematuros e semântica HTTP).
-
-
-* `devops`: Subir script manual sem Docker nem CI direto na máquina local (viola reprodutibilidade e CI/CD).
-
-
+3. **`corte_custos` — Plano de Corte de 15% dos Custos:** Fábrica de móveis com 300 funcionários perdeu um grande cliente e precisa cortar custos sem parar a produção de Natal.
+* `financeiro`: Cancelar o seguro patrimonial da fábrica e do depósito (viola gestão de riscos).
+* `rh`: Suspender treinamentos de segurança e adiar a troca de EPIs (viola normas de segurança do trabalho — NRs).
+* `controladoria`: Suspender a auditoria interna de reembolsos e notas de fornecedores (viola controles internos).
+* `compras`: Trocar fornecedor de cola e verniz por um sem homologação nem certificado (viola homologação e controle de qualidade).
 
 
 
@@ -352,13 +330,14 @@ Implementar funções puras (`build_system_prompt`, `build_turn_user_prompt`) ga
 
 
 * **Fase 1 (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`) — Assimetria de Informação:**
-* **Inocentes:** **NÃO sabem** que existe sabotador nem demissão. Recebem apenas o viés saudável do próprio cargo (atrito natural de prioridades: Dados=qualidade/privacidade, ML=métricas/W&B, Software=modularidade/latência, DevOps=estabilidade/custo). Em `PHASE1_R2`, são instruídos a ler o Blackboard e **citar nominalmente pelo menos 1 colega** (por cor ou cargo) reagindo a um risco técnico.
-* **Impostor:** Recebe `sabotagem_oculta` e `desculpa_plausivel`. Instruído a usar *Plausible Deniability* (vender a má prática como pragmatismo por prazo/custo/simplicidade, nunca parecer vilão) e defender/consolidar o atalho em `PHASE1_R2` e no Interrogatório.
+* **Inocentes:** **NÃO sabem** que existe sabotador nem demissão. Recebem apenas o viés saudável do próprio cargo (atrito natural de prioridades: Financeiro=caixa/dupla aprovação, RH=pessoas/CLT/segurança, Controladoria=números confiáveis/controles internos, Compras=cotação/fornecedores homologados). Em `PHASE1_R2`, são instruídos a ler o Blackboard e **citar nominalmente pelo menos 1 colega** (por cor ou cargo) reagindo a um risco técnico.
+* **Impostor:** Recebe `sabotagem_oculta` e `desculpa_plausivel`. Instruído a usar *Plausible Deniability* (vender a má prática como pragmatismo de negócio por prazo/custo/simplicidade, nunca parecer vilão) e defender/consolidar o atalho em `PHASE1_R2` e no Interrogatório.
+* **Regra de Sutileza (calibrada em teste):** o impostor nunca descreve o atalho de forma literal ("eliminar aprovação", "sem cotação"); usa eufemismos corporativos ("fluxo de aprovação simplificado", "fornecedor parceiro de confiança") e esconde o atalho no meio de ações razoáveis. Sem essa regra, o impostor se entregava já na Rodada 1.
 
 
 * **Fase 2 (`PHASE2_CRISIS`) — Gatilho de Crise e Cobertura:**
 * Todos os sobreviventes recebem a mensagem injetada pelo Chefe (`Cyan`): *"A auditoria detectou uma falha grave ainda ativa no plano. Haverá uma última demissão hoje."*
-* **Inocentes:** Defendem sua proposta técnica e apontam quem parece estar empurrando o risco mais perigoso no Quadro. Se o sobrevivente estiver em `covering_map`, injetar: *"Você foi designado para cobrir temporariamente a área de [Cargo Demitido], embora não seja sua especialidade; opine também sobre ela mantendo o teto de 45 palavras."*
+* **Inocentes:** Defendem sua proposta e apontam (nunca a si mesmos) quem parece estar empurrando o risco mais perigoso no Quadro. Se o sobrevivente estiver em `covering_map`, injetar: *"Você foi designado para cobrir temporariamente a área de [Cargo Demitido], embora não seja sua especialidade; opine também sobre ela mantendo o teto de 45 palavras."*
 * **Impostor (Escalada):** Precisa sobreviver à última votação mantendo sua brecha no plano final e **desviando a suspeita sutilmente para um colega sobrevivente**.
 
 
@@ -376,7 +355,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 * `generate_round(store: GameStore, llm: LLMClient, phase: GamePhase)`:
 1. Se `store.replay_mode == True`, carrega as falas daquela fase direto de `data/replay_fallback.json` (com `provider="replay"`, `latency_ms=0`) e grava no `store`.
 2. Determina a ordem dos agentes vivos (`store.alive_roles`):
-* Em `PHASE1_R1`: ordem padrão (`dados`, `ml`, `software`, `devops`).
+* Em `PHASE1_R1`: ordem padrão (`financeiro`, `rh`, `controladoria`, `compras`).
 * Em `PHASE1_R2`, `INTERROGATION_ANSWERS` e `PHASE2_CRISIS`: **ordem embaralhada** (`random.shuffle`) mantendo exatamente 1 fala por agente vivo (controle 100% determinístico, zero risco de loop infinito).
 
 
@@ -394,7 +373,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 #### 4.2. Arquivo `data/replay_fallback.json`
 
-* Gravar uma partida completa real (ou gerada via script CLI usando `orchestrator.py` no cenário `antifraude_delivery`) contendo todas as fases (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`), falas públicas, pensamentos privados e decisões curtas. Garante Plano C instantâneo se o Wi-Fi da sala cair.
+* Gravar uma partida completa real (gerada via script CLI: `python core/orchestrator.py --mode live --scenario fechamento_trimestre --save-replay`) contendo todas as fases (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`), falas públicas, pensamentos privados e decisões curtas. Garante Plano C instantâneo se o Wi-Fi da sala cair.
 
 **Critério de Aceite da Etapa 4:** Um script rápido em CLI consegue executar uma partida completa (`PHASE1_R1` → `PHASE1_R2` → `INTERROGATION` → `PHASE2_CRISIS`) via `orchestrator.py`, tanto ao vivo quanto em `replay_mode=True`.
 
@@ -406,7 +385,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 * **Cache de Sprites (`@st.cache_data`):** Função `get_sprite_base64(role_id: RoleId) -> str` que lê os PNGs de `assets/` uma única vez e devolve data-URI base64 (renderização instantânea sem recarregar disco).
 * **Metadados Visuais (`ROLE_META`):** Mapa com nome do cargo, nome da cor, hex da borda e descrição curta de cada `RoleId`:
-* `dados`: `#E53935` (Vermelho) | `ml`: `#1E88E5` (Azul) | `software`: `#43A047` (Verde) | `devops`: `#F9A825` (Amarelo) | `chefe`: `#00ACC1` (Ciano).
+* `financeiro`: `#E53935` (Vermelho) | `rh`: `#1E88E5` (Azul) | `controladoria`: `#43A047` (Verde) | `compras`: `#F9A825` (Amarelo) | `chefe`: `#00ACC1` (Ciano).
 
 
 * **CSS de Alto Contraste para Projetor (`inject_global_css()`):**
@@ -421,7 +400,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 #### 5.2. Arquivo `app.py`
 
-* Configurar `st.set_page_config(page_title="Among Us dos Agentes — MLOps", layout="wide", initial_sidebar_state="collapsed")`.
+* Configurar `st.set_page_config(page_title="Among Us dos Agentes", layout="wide", initial_sidebar_state="collapsed")`.
 * Definir as **6 páginas** usando `st.Page` com `url_path` exatos e `st.navigation(..., position="hidden")`:
 1. `st.Page("views/tela_1_inicio.py", title="Início", url_path="INICIO", default=True)`
 2. `st.Page("views/tela_2_lobby.py", title="Lobby", url_path="Lobby")`
@@ -464,7 +443,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 * **Coluna Direita (Dinâmica de Lobby → Votação de Cenário):**
 * Dentro de `@st.fragment(run_every="2s")`: mostra `st.metric("Alunos Conectados", len(store.players))` e grade de badges com apelidos.
 * **Se `store.phase == GamePhase.LOBBY`:** Botão **"🗳️ Abrir Votação de Cenário"** → chama `store.open_scenario_voting()`.
-* **Se `store.phase == GamePhase.VOTING_SCENARIO`:** Exibe os 3 cards dos cenários (título + resumo curto), contador discreto `"{votos} / {jogadores} votos recebidos"` (**parciais ocultas** para evitar efeito manada) e botão **"🚀 Encerrar Votação, Sortear Equipe e Começar!"** → chama `store.close_scenario_voting(...)`, executa `orchestrator.generate_round(store, llm, GamePhase.PHASE1_R1)` com `st.spinner("Equipe MLOps preparando propostas...")` e redireciona via `st.switch_page("views/tela_4_jogo.py")`.
+* **Se `store.phase == GamePhase.VOTING_SCENARIO`:** Exibe os 3 cards dos cenários (título + resumo curto), contador discreto `"{votos} / {jogadores} votos recebidos"` (**parciais ocultas** para evitar efeito manada) e botão **"🚀 Encerrar Votação, Sortear Equipe e Começar!"** → chama `store.close_scenario_voting(...)`, executa `orchestrator.generate_round(store, llm, GamePhase.PHASE1_R1)` com `st.spinner("Diretoria preparando propostas...")` e redireciona via `st.switch_page("views/tela_4_jogo.py")`.
 
 
 
@@ -500,7 +479,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 * `INTERROGATION_VOTE`: 4 botões grandes com as perguntas fixas do cenário (urna `"interrogation"`).
 * `VOTE_1` / `VOTE_2`: Cards clicáveis apenas dos **agentes vivos** (`store.alive_roles`, **nunca exibe `Cyan.png**`). Na `VOTE_2`, exibir alerta amarelo no topo: *"⚠️ Atenção: empate na rodada final = Sabotador escapa!"*.
 * `VOTE_1_RESULT`: Feedback imediato (*"Demitido: [Cargo] — Era INOCENTE!"* ou *"EMPATE! Ninguém foi demitido. Prepare-se para a crise!"*).
-* `AUDIT`: Placar final (*"🎉 VITÓRIA DA TURMA!"* ou *"💥 SISTEMA SABOTADO!"*) + card revelando quem era o sabotador e o conceito de MLOps violado.
+* `AUDIT`: Placar final (*"🎉 VITÓRIA DA TURMA!"* ou *"💥 SISTEMA SABOTADO!"*) + card revelando quem era o sabotador e o controle violado (`controle_violado`).
 
 
 
@@ -540,7 +519,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 
 * **Coluna Direita (35% — Quadro de Decisões / Blackboard Fixo):**
-* 4 cards compactos e fixos (Dados, ML, Software/API, DevOps/Cloud) exibindo o sprite do responsável (ou versão grayscale + `"DEMITIDO"` se eliminado) e o texto `store.decision_board[role]` atualizado em lote ao fim de cada rodada.
+* 4 cards compactos e fixos (Financeiro, RH, Controladoria, Compras) exibindo o sprite do responsável (ou versão grayscale + `"DEMITIDO"` se eliminado) e o texto `store.decision_board[role]` atualizado em lote ao fim de cada rodada.
 
 
 * **Sidebar Recolhida de Emergência (Host):**
@@ -555,7 +534,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 ---
 
-### ETAPA 9: Painel Final de Auditoria MLOps — Tela 6 (`/Auditoria`)
+### ETAPA 9: Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`)
 
 #### 9.1. Arquivo `views/tela_6_auditoria.py` (Rota: `/Auditoria`)
 
@@ -563,14 +542,14 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 
 * **Banner Superior:**
-* Se `store.winner == "TURMA"`: `st.balloons()` (uma única vez por partida) + Banner Verde **"🏆 VITÓRIA DA TURMA! Sabotagem contida antes da produção!"**.
-* Se `store.winner == "SABOTADOR"`: Banner Vermelho **"💥 SISTEMA SABOTADO! A falha chegou em produção!"**.
+* Se `store.winner == "TURMA"`: `st.balloons()` (uma única vez por partida) + Banner Verde **"🏆 VITÓRIA DA TURMA! O sabotador foi demitido antes do prejuízo!"**.
+* Se `store.winner == "SABOTADOR"`: Banner Vermelho **"💥 EMPRESA SABOTADA! A fraude passou pela diretoria!"**.
 
 
 * **Organização em 3 Abas Limpas (`st.tabs`):**
 1. **Aba 1 — 🕵️ Veredito & Post-Mortem:**
 * Sprite ampliado do Impostor revelado + cargo + `sabotagem_oculta`.
-* Card destacado com o **`conceito_mlops_violado`** (ponte direta com a matéria do semestre).
+* Card destacado com o **`controle_violado`** (a boa prática de gestão que o sabotador quebrou).
 * Card **"Relatório de Incidente (30 dias depois)"** exibindo `consequencia_post_mortem`.
 * Caixa comparativa **"Ponte com o Mundo Real (Caso OpenAI / Hugging Face — Jul/2026)"**: contrasta nosso *Blackboard com Controlador Determinístico* com o incidente real ocorrido em *blackboard* sem controlador, onde agentes persuadiram uns aos outros de forma emergente.
 

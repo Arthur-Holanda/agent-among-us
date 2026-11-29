@@ -66,10 +66,10 @@ def _role_display(role_id: RoleId) -> str:
 
 def _build_chief_opening_message(scenario: dict[str, Any]) -> ChatMessage:
     fala = (
-        f"Equipe, foco total no projeto \"{scenario['titulo']}\". "
+        f"Equipe, a pauta de hoje é \"{scenario['titulo']}\". "
         f"{scenario['resumo_curto']} "
-        "Nosso prazo é curto e cada área precisa apresentar agora sua proposta inicial "
-        "para fecharmos o Quadro de Decisões antes do deploy."
+        "Nosso prazo é curto e cada setor precisa apresentar agora sua proposta inicial "
+        "para fecharmos o Quadro de Decisões ainda nesta reunião."
     )
     return ChatMessage(
         msg_id=f"chefe_{uuid.uuid4().hex[:8]}",
@@ -216,7 +216,7 @@ def generate_round(
     - Se `store.replay_mode == True`, carrega a rodada de `data/replay_fallback.json`
       com `provider="replay"` e `latency_ms=0`.
     - Em modo ao vivo:
-      * `PHASE1_R1`: ordem padrão (`dados`, `ml`, `software`, `devops`) + abertura do `CHEFE`.
+      * `PHASE1_R1`: ordem padrão (`financeiro`, `rh`, `controladoria`, `compras`) + abertura do `CHEFE`.
       * `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`: ordem embaralhada entre
         `store.alive_roles` (exatamente 1 fala por agente vivo) + alerta do `CHEFE` antes
         de `PHASE2_CRISIS`.
@@ -351,14 +351,14 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
     print(f"\n--- PHASE1_R1 ({len(msgs_r1)} mensagens) ---")
     for m in msgs_r1:
         wc = len(m.fala_publica.split())
-        print(f"[{m.role_id.value:<8}] ({wc:2d}w) {m.fala_publica}")
+        print(f"[{m.role_id.value:<13}] ({wc:2d}w) {m.fala_publica}")
 
     # Rodada 2
     msgs_r2 = generate_round(store, llm, GamePhase.PHASE1_R2)
     print(f"\n--- PHASE1_R2 ({len(msgs_r2)} mensagens) ---")
     for m in msgs_r2:
         wc = len(m.fala_publica.split())
-        print(f"[{m.role_id.value:<8}] ({wc:2d}w) {m.fala_publica}")
+        print(f"[{m.role_id.value:<13}] ({wc:2d}w) {m.fala_publica}")
 
     # Interrogatório
     store.set_phase(GamePhase.INTERROGATION_VOTE)
@@ -370,7 +370,7 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
     print(f"Pergunta: {store.selected_question}")
     for m in msgs_int:
         wc = len(m.fala_publica.split())
-        print(f"[{m.role_id.value:<8}] ({wc:2d}w) {m.fala_publica}")
+        print(f"[{m.role_id.value:<13}] ({wc:2d}w) {m.fala_publica}")
 
     # Simula Voto 1 demitindo 1 inocente para exercitar PHASE2_CRISIS com cobertura
     store.set_phase(GamePhase.VOTE_1)
@@ -383,11 +383,11 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
     for m in msgs_crisis:
         wc = len(m.fala_publica.split())
         cov = f" [Cobrindo {m.covering_role_id.value}]" if m.covering_role_id else ""
-        print(f"[{m.role_id.value:<8}]{cov} ({wc:2d}w) {m.fala_publica}")
+        print(f"[{m.role_id.value:<13}]{cov} ({wc:2d}w) {m.fala_publica}")
 
     print("\n=== Quadro de Decisões Consolidado ===")
     for role in SUSPECT_ROLES:
-        print(f"- {role.value:<8}: {store.decision_board[role]}")
+        print(f"- {role.value:<13}: {store.decision_board[role]}")
 
     providers: dict[str, int] = {}
     fallbacks = 0
@@ -424,7 +424,7 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
             ]
         payload = {
             "scenario_id": store.scenario_id,
-            "impostor_role": store.impostor_role.value if store.impostor_role else "ml",
+            "impostor_role": store.impostor_role.value if store.impostor_role else "financeiro",
             "selected_question": store.selected_question,
             "phases": phases_payload,
         }
@@ -440,7 +440,7 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="CLI do Controlador Determinístico (Orchestrator).")
     parser.add_argument("--mode", choices=["replay", "live"], default="replay")
-    parser.add_argument("--scenario", default="antifraude_delivery")
+    parser.add_argument("--scenario", default="fechamento_trimestre")
     parser.add_argument("--save-replay", action="store_true")
     args = parser.parse_args()
     return _run_cli_demo(args.mode, args.scenario, args.save_replay)
