@@ -120,6 +120,19 @@ GLOBAL_CSS = """
   color: #E53935; background: rgba(15, 18, 24, 0.75);
   font-weight: 900; font-size: 1rem; letter-spacing: 0.1em;
 }
+.hero { display: flex; justify-content: center; gap: 22px; margin: 8px 0 14px 0; }
+.hero .agent-sprite { width: 96px; height: 96px; }
+.player-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.player-badge {
+  background: #1E222B; color: #FFFFFF; border: 1px solid #37404F;
+  border-radius: 999px; padding: 4px 14px; font-size: 1.05rem; font-weight: 600;
+}
+.scenario-card {
+  background: #1E222B; color: #FFFFFF; border-left: 5px solid #00ACC1;
+  border-radius: 10px; padding: 14px 18px; margin-bottom: 12px;
+}
+.scenario-card .titulo { font-weight: 800; font-size: 1.25rem; color: #FFFFFF; }
+.scenario-card .resumo { margin-top: 4px; font-size: 1.05rem; line-height: 1.45; color: #E6EAF0; }
 """.strip()
 
 
@@ -183,4 +196,32 @@ def agent_card_html(role_id: RoleId, texto: str = "", fired: bool = False) -> st
         f"{sprite_html(role_id)}"
         f'<div class="agent-card-text"><div class="cargo">{_esc(meta["cargo"])}</div><div>{detalhe}</div></div>'
         f"{selo}</div>"
+    )
+
+
+def safe_username_html(nome: str) -> str:
+    """Apelido seguro para HTML. O store já guarda o apelido escapado; `unescape` + `escape`
+    garante o escape sem duplicar (um `&lt;` salvo não vira `&amp;lt;`)."""
+    return html.escape(html.unescape(str(nome)), quote=True)
+
+
+def hero_html() -> str:
+    """Faixa com os 5 sprites do cabeçalho da Tela 1."""
+    ordem = (RoleId.FINANCEIRO, RoleId.RH, RoleId.CONTROLADORIA, RoleId.COMPRAS, RoleId.CHEFE)
+    return '<div class="hero">' + "".join(sprite_html(r) for r in ordem) + "</div>"
+
+
+def player_badges_html(nomes: list[str]) -> str:
+    """Grade de badges com os apelidos dos alunos conectados."""
+    if not nomes:
+        return '<div class="player-badges"><span class="player-badge">Aguardando alunos...</span></div>'
+    badges = "".join(f'<span class="player-badge">{safe_username_html(n)}</span>' for n in nomes)
+    return f'<div class="player-badges">{badges}</div>'
+
+
+def scenario_card_html(titulo: str, resumo: str) -> str:
+    """Card de um cenário (título + resumo curto) para a votação de cenário."""
+    return (
+        '<div class="scenario-card">'
+        f'<div class="titulo">{_esc(titulo)}</div><div class="resumo">{_esc(resumo)}</div></div>'
     )

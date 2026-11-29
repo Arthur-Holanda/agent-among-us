@@ -38,7 +38,7 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 * [x] **Etapa 3:** Base de Cenários/Sabotagens e Engenharia de Prompts (`data/scenarios.json` e `core/prompts.py`)
 * [x] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
 * [x] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
-* [ ] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
+* [x] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
 * [ ] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
 * [ ] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
 * [ ] **Etapa 9:** Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`) *(paralelizável)*
@@ -76,7 +76,8 @@ among-us-agentes/
 │   └── orchestrator.py          # Controlador Determinístico do Blackboard e execução por rodada
 ├── ui/
 │   ├── __init__.py
-│   └── styles.py                # CSS alto contraste para projetor, base64 cache, selo DEMITIDO
+│   ├── styles.py                # CSS alto contraste para projetor, base64 cache, selo DEMITIDO
+│   └── host.py                  # Helpers do Host: require_host_auth(), get_llm_client(), tela por fase, URL do QR
 ├── views/
 │   ├── __init__.py
 │   ├── tela_1_inicio.py         # Rota /INICIO (Host valida PIN e inicia a sala)
@@ -88,7 +89,8 @@ among-us-agentes/
 └── tests/
     ├── test_llm_smoke.py        # Smoke test: 10 chamadas no gpt-oss-120b + fallback Gemini
     ├── test_store.py            # Testes unitários de concorrência, votos únicos e empates
-    └── test_ui_styles.py        # Testes offline dos helpers visuais (ui/styles.py) e do roteador (app.py)
+    ├── test_ui_styles.py        # Testes offline dos helpers visuais (ui/styles.py) e do roteador (app.py)
+    └── test_host_views.py       # Testes offline (AppTest) das Telas 1 e 2 do Host, sem chamar APIs
 
 ```
 
@@ -432,7 +434,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 * Cabeçalho temático exibindo os 5 sprites (`Red`, `Blue`, `Green`, `Yellow`, `Cyan`) e subtítulo *"Seminário de MLOps — Sistemas Multiagente"*.
 * Input de senha (`st.text_input("PIN do Apresentador", type="password")`) validado contra `HOST_PIN`.
 * Botão primário **"▶️ Iniciar Sala e Abrir Lobby"**: marca `st.session_state["is_host_authenticated"] = True`, chama `store.open_lobby()` e redireciona via `st.switch_page("views/tela_2_lobby.py")`.
-* Helper reutilizável (`require_host_auth()`): usado no topo das Telas 2, 4 e 6 para redirecionar para `/INICIO` caso alguém digite `/Jogo` ou `/Auditoria` manualmente sem estar autenticado como Host.
+* Helper reutilizável (`require_host_auth()`): usado no topo das Telas 2, 4 e 6 para redirecionar para `/INICIO` caso alguém digite `/Jogo` ou `/Auditoria` manualmente sem estar autenticado como Host. **Implementação:** o helper vive em `ui/host.py` (e não dentro de `views/tela_1_inicio.py`, porque importar uma página do Streamlit a executaria); as Telas 4 e 6 devem usar `from ui.host import require_host_auth`. O PIN é comparado em tempo constante (`hmac.compare_digest`). Se o Host reconectar no meio de uma partida (F5), o botão vira **"↩️ Continuar a partida em andamento"** e leva à tela da fase atual, sem reiniciar nada.
 
 
 
@@ -451,6 +453,8 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 
 
+
+* **Falha na geração da Rodada 1 (Plano C no Lobby):** se as APIs falharem depois de encerrar a votação, o Host fica no Lobby com os botões **"🔁 Tentar de novo (ao vivo)"** e **"📼 Usar Modo Replay Offline"**. Nesse caso (e no replay) a partida usa o cenário e o impostor gravados em `data/replay_fallback.json`. A mensagem de erro mostra só o tipo da falha, nunca texto bruto de API.
 
 **Critério de Aceite da Etapa 6:** Host autentica com PIN na Tela 1, abre `/Lobby` com QR Code para `/Cadastro`, vê inscritos entrando em tempo real, abre votação de cenário, encerra e entra na Tela 4 com a Rodada 1 já gerada.
 
