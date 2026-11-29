@@ -37,7 +37,7 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 * [x] **Etapa 2:** Contratos de Dados Pydantic e Estado Global Singleton (`core/models.py`, `core/store.py` + `tests/test_store.py`)
 * [x] **Etapa 3:** Base de Cenários/Sabotagens e Engenharia de Prompts (`data/scenarios.json` e `core/prompts.py`)
 * [x] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
-* [ ] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
+* [x] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
 * [ ] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
 * [ ] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
 * [ ] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
@@ -87,7 +87,8 @@ among-us-agentes/
 │   └── tela_6_auditoria.py      # Rota /Auditoria (3 abas: Veredito, Raio-X Tracing e Métricas)
 └── tests/
     ├── test_llm_smoke.py        # Smoke test: 10 chamadas no gpt-oss-120b + fallback Gemini
-    └── test_store.py            # Testes unitários de concorrência, votos únicos e empates
+    ├── test_store.py            # Testes unitários de concorrência, votos únicos e empates
+    └── test_ui_styles.py        # Testes offline dos helpers visuais (ui/styles.py) e do roteador (app.py)
 
 ```
 
@@ -413,6 +414,8 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 * Criar arquivos *placeholder* mínimos em `views/` (se ainda não implementados) para que `streamlit run app.py` já funcione sem erro.
 
 
+
+* **Helpers prontos para as telas (Etapas 6–9):** `speech_bubble_html(role_id, fala, covering_role_id=None)`, `chief_banner_html(fala)`, `agent_card_html(role_id, texto="", fired=False)`, `sprite_html(role_id)` e `role_badge_html(role_id)`. Todos aplicam `html.escape()` no texto; as telas devem usá-los em vez de montar HTML na mão. O CSS completo fica em `GLOBAL_CSS` e é injetado uma vez por `app.py`.
 
 **Critério de Aceite da Etapa 5:** `streamlit run app.py` abre `/INICIO` com menu lateral oculto, CSS carregado, sprites em cache base64 e todas as 6 rotas acessíveis.
 
