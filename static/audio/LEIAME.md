@@ -1,0 +1,21 @@
+# Músicas do Telão
+
+Coloque aqui os arquivos de música. O nome decide onde toca (extensões aceitas: `.mp3`, `.ogg`, `.wav`, `.m4a`):
+
+| Arquivo      | Toca em                                              | Se não existir        |
+|--------------|------------------------------------------------------|-----------------------|
+| `lobby`      | Lobby e votação de cenário                           | usa `jogo`            |
+| `jogo`       | Rodadas de falas, interrogatório e resultado         | fica sem música       |
+| `votacao`    | Votações (interrogatório, 1ª demissão e final)       | usa `jogo`            |
+| `crise`      | Rodada de crise                                      | usa `votacao`, `jogo` |
+| `vitoria`    | Auditoria quando a turma vence                       | fica sem música       |
+| `derrota`    | Auditoria quando o sabotador vence                   | fica sem música       |
+
+Exemplo: `static/audio/lobby.mp3`. Os **efeitos sonoros** não precisam de arquivo (são gerados no navegador).
+
+- Use arquivos pequenos (de preferência abaixo de 3 MB) e que se repitam bem, porque tocam em loop.
+- Escolha só músicas com licença livre: Pixabay Music, FreePD (domínio público) ou Incompetech
+  (exige dar crédito ao autor). **Não use a trilha nem os sons originais do Among Us** (têm direitos autorais).
+- Tudo que estiver nesta pasta fica público na URL do app (`/app/static/audio/...`).
+- O som só começa depois que o Host liga o botão **🔊 Som** na barra lateral (regra do navegador).
+- Para valer no deploy, os arquivos precisam estar no repositório (`git add static/audio/`).

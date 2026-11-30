@@ -13,6 +13,7 @@ from core.models import SUSPECT_ROLES, GamePhase, RoleId
 from core.orchestrator import generate_round
 from core.prompts import get_scenario_by_id
 from core.store import get_store
+from ui.audio import controles_de_som, tocar
 from ui.host import VIEW_INICIO, VIEW_JOGO, get_llm_client, host_view_for_store, require_host_auth
 from ui.styles import (
     ROLE_META,
@@ -110,6 +111,8 @@ def _render_mensagem(msg) -> None:
 
 with st.sidebar:
     st.header("Controles do Host")
+    controles_de_som()
+    st.divider()
     if modo_replay:
         st.success("📼 Modo Replay Offline ativo")
     elif st.button("📼 Ativar Modo Replay Offline"):
@@ -247,3 +250,7 @@ with coluna_principal:
             )
         if st.button("🚨 Iniciar Rodada de Crise (Fase 2)", type="primary"):
             _gerar(GamePhase.PHASE2_CRISIS, "A Diretoria convocou a rodada de crise...")
+
+# Som (efeitos nas trocas de fase e a cada fala revelada; música da fase). Fica por último para
+# só tocar depois de a tela ter sido montada sem redirecionar.
+tocar(fase, visiveis=visiveis, resultado_1=resultado_1)

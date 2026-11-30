@@ -19,6 +19,7 @@ from ui.host import (
     host_view_for_store,
     require_host_auth,
 )
+from ui.audio import controles_de_som, tocar
 from ui.styles import player_badges_html, scenario_card_html
 
 require_host_auth()
@@ -79,6 +80,10 @@ def _gerar_rodada_1() -> None:
     st.rerun()
 
 
+with st.sidebar:
+    st.header("Controles do Host")
+    controles_de_som()
+
 st.title("Lobby")
 if host_pin_is_weak():
     st.warning(
@@ -134,3 +139,6 @@ with coluna_jogo:
         if replay.button("📼 Usar Modo Replay Offline"):
             store.set_replay_mode(True)
             _gerar_rodada_1()
+
+# Som do Lobby e da votação de cenário (a Rodada 1 é tocada pelo Telão).
+tocar(store.phase, visiveis=store.visible_messages_count)

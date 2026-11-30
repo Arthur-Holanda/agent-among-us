@@ -10,6 +10,7 @@ import streamlit as st
 from core.models import GamePhase, RoleId
 from core.prompts import get_scenario_by_id
 from core.store import get_store
+from ui.audio import controles_de_som, tocar
 from ui.audit import resumir_metricas
 from ui.host import VIEW_AUDITORIA, VIEW_INICIO, host_view_for_store, require_host_auth
 from ui.styles import (
@@ -44,6 +45,10 @@ with store.lock:
 
 cenario = get_scenario_by_id(scenario_id)
 sabotagem = cenario["sabotagens"][impostor.value] if impostor else {}
+
+with st.sidebar:
+    st.header("Controles do Host")
+    controles_de_som()
 
 # ----------------------------- banner de resultado -----------------------------
 
@@ -185,3 +190,6 @@ if st.button("🔄 Nova Partida (Voltar para /INICIO)", disabled=not confirmar):
     for chave in ("baloes_versao", "erro_geracao", "auto_avancar", "auto_ultimo"):
         st.session_state.pop(chave, None)
     st.switch_page(VIEW_INICIO)
+
+# Fanfarra (vitória) ou "womp womp" (derrota) ao chegar aqui, mais a música de fim de jogo.
+tocar(GamePhase.AUDIT, visiveis=store.visible_messages_count, vencedor=vencedor)

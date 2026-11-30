@@ -20,6 +20,13 @@ cp .env.example .env                                            # preencha as ch
 - O servidor vem com o vigia de arquivos desligado (`.streamlit/config.toml`). Para recarregar ao salvar:
   `streamlit run app.py --server.fileWatcherType auto`.
 
+## Som
+
+No Telão (Host) há o botão **🔊 Som** na barra lateral (começa desligado) com efeitos sonoros gerados
+no navegador, sem arquivo nenhum. Para ter música, coloque os arquivos em `static/audio/`
+(`lobby`, `jogo`, `votacao`, `crise`, `vitoria`, `derrota`); veja `static/audio/LEIAME.md`.
+Os celulares da plateia não tocam nada.
+
 ## Testes
 
 ```bash

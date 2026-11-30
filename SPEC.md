@@ -64,6 +64,7 @@ among-us-agentes/
 │   ├── Green.png                # Controller / Controladoria (~150x150px)
 │   ├── Yellow.png               # Gerente de Compras (~150x150px)
 │   └── Cyan.png                 # Diretoria / Controlador Determinístico (~150x150px)
+├── static/audio/                # Músicas opcionais do Telão (lobby, jogo, votacao, crise, vitoria, derrota); ver LEIAME.md
 ├── data/
 │   ├── scenarios.json           # 3 cenários inéditos, 12 sabotagens e 4 perguntas fixas/cenário
 │   └── replay_fallback.json     # Partida completa pré-gravada (Plano C offline)
@@ -79,7 +80,8 @@ among-us-agentes/
 │   ├── styles.py                # CSS alto contraste para projetor, base64 cache, selo DEMITIDO
 │   ├── host.py                  # Helpers do Host: require_host_auth(), get_llm_client(), tela por fase, URL do QR
 │   ├── audience.py              # Helpers do celular da plateia: current_player_id() (sessão ou ?pid= da URL)
-│   └── audit.py                 # Cálculo puro das métricas da Auditoria (latência, tokens, fallbacks, chaves)
+│   ├── audit.py                 # Cálculo puro das métricas da Auditoria (latência, tokens, fallbacks, chaves)
+│   └── audio.py                 # Som do Telão: efeitos sintéticos (Web Audio API) e músicas de static/audio/
 ├── views/
 │   ├── __init__.py
 │   ├── tela_1_inicio.py         # Rota /INICIO (Host valida PIN e inicia a sala)
@@ -95,7 +97,8 @@ among-us-agentes/
     ├── test_host_views.py       # Testes offline (AppTest) das Telas 1 e 2 do Host, sem chamar APIs
     ├── test_telao.py            # Testes offline (AppTest) do Telão: partida completa em replay até a Auditoria
     ├── test_plateia.py          # Testes offline (AppTest) do Cadastro e da Plateia: voto único, fases e vazamento de segredos
-    └── test_auditoria.py        # Testes offline (AppTest) da Auditoria e do resumo de métricas
+    ├── test_auditoria.py        # Testes offline (AppTest) da Auditoria e do resumo de métricas
+    └── test_audio.py            # Testes offline do som do Telão (lógica, telas do Host e celular mudo)
 
 ```
 
@@ -611,6 +614,17 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 **Critério de Aceite da Etapa 9:** A Tela 6 exibe corretamente os dois desfechos (Vitória e Derrota), renderiza as 3 abas sem excesso de texto e apresenta métricas reais de latência, tokens e chaves usadas.
 
 ---
+
+### EXTRA: Som do Telão (efeitos e músicas)
+
+> Fora do roteiro original das 10 etapas; pedido depois do fechamento da Etapa 9. Implementado em `ui/audio.py`.
+
+* **Onde toca:** só nas telas do Host (`/Lobby`, `/Jogo`, `/Auditoria`), no PC ligado ao projetor. Os celulares da plateia ficam mudos (há teste garantindo que nenhuma tela da plateia importa o módulo de som nem renderiza player).
+* **Efeitos sonoros (sem arquivo):** gerados no navegador com a Web Audio API, portanto sem download e sem direitos autorais. Mapa: `fala` (a cada fala revelada), `inicio_rodada`, `abrir_votacao`, `demitido` (buzzer), `empate`, `crise` (sirene), `vitoria` (fanfarra) e `derrota`. O efeito toca na **entrada** da fase; abrir ou recarregar a tela nunca toca nada.
+* **Músicas (opcionais):** arquivos em `static/audio/` com os nomes `lobby`, `jogo`, `votacao`, `crise`, `vitoria` e `derrota` (`.mp3`, `.ogg`, `.wav` ou `.m4a`). Faixa que não existe é pulada, com alternativas: `lobby`→`jogo`; `votacao`→`jogo`; `crise`→`votacao`→`jogo`; `vitoria` e `derrota` não têm alternativa (a Auditoria fica em silêncio). Servidas por `/app/static/audio/` (`enableStaticServing = true` em `.streamlit/config.toml`). A pasta é pública na URL do app: coloque só músicas com licença livre (Pixabay Music, FreePD, Incompetech com crédito) e **nunca a trilha ou os sons do Among Us**.
+* **Controles:** botão **🔊 Som (efeitos e música)** e **Volume** na barra lateral do Host. Começa **desligado**: o navegador só libera som depois de um clique na página, e o próprio botão é esse clique. O estado vale para todas as telas do Host na mesma sessão.
+* **Como funciona:** `st.html(..., unsafe_allow_javascript=True)` roda o JavaScript na página principal (sem iframe) e mantém um player fixo em `window.__aus`, então a música **não reinicia** quando o Streamlit redesenha a tela. Cada efeito leva um número (`token`) para não repetir quando a tela é redesenhada por outro motivo. O JavaScript só recebe constantes (evento, volume, nome de arquivo), nunca texto de jogador ou de agente.
+* **Verificado:** testes offline (`tests/test_audio.py`) e no Chrome real (`scripts/e2e_carga.py`: música servida com HTTP 200, os 6 efeitos principais disparados na partida inteira, celular sem player).
 
 ### ETAPA 10: Revisão de Segurança, Teste de Carga e Deploy Público
 

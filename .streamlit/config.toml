@@ -8,6 +8,8 @@ headless = true
 # desenvolvimento) e custava ~57% da CPU ao abrir cada sessão nova.
 # Para desenvolver com recarga automática: streamlit run app.py --server.fileWatcherType auto
 fileWatcherType = "none"
+# Serve os arquivos de static/ em /app/static/ (usado pelas músicas de static/audio/).
+enableStaticServing = true
 
 [runner]
 # Impede o gc.collect(2) forçado depois de CADA execução do script: era ~80% da CPU em

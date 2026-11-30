@@ -18,6 +18,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import wave
 from pathlib import Path
 
 from playwright.async_api import Page, async_playwright, expect
@@ -78,6 +79,28 @@ def retrato_do_servidor(nome: str) -> None:
         (SHOTS / f"pyspy_{nome}.txt").write_text(saida.stdout + saida.stderr, encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         log(f"  (py-spy indisponível: {type(exc).__name__})")
+
+
+MUSICA_TESTE = RAIZ / "static" / "audio" / "jogo.wav"
+_criou_musica: list[bool] = []
+
+
+def criar_musica_de_teste() -> None:
+    """Cria um 'jogo.wav' curto e silencioso só para testar o carregamento pela pasta static/audio."""
+    if MUSICA_TESTE.exists():
+        return  # já há uma música de verdade: não mexe
+    MUSICA_TESTE.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(MUSICA_TESTE), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\x00\x00" * 8000)
+    _criou_musica.append(True)
+
+
+def remover_musica_de_teste() -> None:
+    if _criou_musica:
+        MUSICA_TESTE.unlink(missing_ok=True)
 
 
 def log(msg: str) -> None:
@@ -172,7 +195,7 @@ async def jogar() -> None:
     inocente = next(r for r in CARGO if r != impostor)
 
     async with async_playwright() as pw:
-        navegador = await pw.chromium.launch(channel="chrome", headless=True)
+        navegador = await pw.chromium.launch(channel="chrome", headless=True, args=["--autoplay-policy=no-user-gesture-required"])
         ctx_host = await navegador.new_context(viewport={"width": 1500, "height": 900})
         host = await ctx_host.new_page()
         alertas: list[str] = []
@@ -194,6 +217,16 @@ async def jogar() -> None:
         await host.get_by_label("PIN do Apresentador").fill(PIN)
         await clicar(host, "Iniciar Sala")
         await expect(host.get_by_role("heading", name="Lobby")).to_be_visible(timeout=T)
+
+        # liga o som (botão na barra lateral) e confere que a música cai no 'jogo' (alternativa do lobby)
+        await host.locator('[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"]').first.click()
+        await host.get_by_text("Som (efeitos e música)").click()
+        await host.wait_for_function("() => window.__aus && window.__aus.musicaAtual", timeout=15_000)
+        musica = await host.evaluate("window.__aus.musicaAtual")
+        assert musica.endswith("/app/static/audio/jogo.wav"), musica
+        status = await host.evaluate("fetch(window.__aus.musicaAtual).then(r => r.status)")
+        assert status == 200, f"a música não é servida pela pasta static (HTTP {status})"
+        log("  ok: som ligado; música servida por /app/static/audio (HTTP 200)")
 
         # a Tela 4 e a Tela 6 não abrem sem PIN (outro contexto, sem sessão de Host)
         intruso = await (await navegador.new_context()).new_page()
@@ -323,6 +356,12 @@ async def jogar() -> None:
         await foto(host, "14_auditoria_votos")
 
         # ---------- XSS e nova partida ----------
+        efeitos = set(await host.evaluate("window.__aus.log"))
+        esperados = {"abrir_votacao", "inicio_rodada", "fala", "demitido", "crise", "vitoria"}
+        assert esperados <= efeitos, f"faltaram efeitos sonoros: {sorted(esperados - efeitos)} (tocaram: {sorted(efeitos)})"
+        assert await celulares[1].evaluate("typeof window.__aus") == "undefined", "o celular não pode ter player de som"
+        log(f"  ok: efeitos disparados no Telão {sorted(efeitos)}; celular sem player")
+
         assert not alertas, f"algum alert() disparou: {alertas}"
         assert await host.locator("svg[onload]").count() == 0
         log("  ok: nenhum alert() nem elemento injetado")
@@ -366,6 +405,7 @@ async def jogar() -> None:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # console do Windows não imprime emoji
+    criar_musica_de_teste()
     servidor = subir_servidor()
     _servidor_pid.append(servidor.pid)
     inicio = time.perf_counter()
@@ -377,9 +417,11 @@ def main() -> int:
         finally:
             servidor.terminate()
             servidor.wait(timeout=15)
+            remover_musica_de_teste()
         return 1
     servidor.terminate()
     servidor.wait(timeout=15)
+    remover_musica_de_teste()
     log(f"PASSOU em {time.perf_counter() - inicio:.0f}s com {N} alunos.")
     print(f"CPU total do servidor na partida: {_cpu_servidor():.0f}s")
     print("Tempo do aluno mais lento em cada passo (s) e CPU gasta pelo servidor no passo:")
