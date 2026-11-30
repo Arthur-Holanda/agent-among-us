@@ -160,3 +160,23 @@ def test_tela2_recupera_quando_a_rodada_1_nao_foi_gerada():
     assert store.replay_mode is True
     assert store.messages, "o replay deveria ter gerado a Rodada 1"
     assert any("Quadro de Decisões" in sub.value for sub in at.subheader)  # chegou ao Telão
+
+
+# ---------- aviso de PIN fraco ----------
+
+@pytest.mark.parametrize("pin, fraco", [("2026", True), ("abc12", True), ("troque-este-pin-9", False), ("abcdef", False)])
+def test_pin_fraco_e_detectado(monkeypatch, pin, fraco):
+    monkeypatch.setenv("HOST_PIN", pin)
+    assert host.host_pin_is_weak() is fraco
+
+
+def test_lobby_avisa_do_pin_fraco_so_quando_for_o_caso(monkeypatch):
+    get_store().open_lobby()
+    monkeypatch.setenv("HOST_PIN", "2026")
+    at = _abrir_tela_2(autenticado=True)
+    assert not at.exception
+    assert any("PIN do Host" in w.value for w in at.warning)
+
+    monkeypatch.setenv("HOST_PIN", "um-pin-bem-longo-77")
+    at = _abrir_tela_2(autenticado=True)
+    assert not any("PIN do Host" in w.value for w in at.warning)

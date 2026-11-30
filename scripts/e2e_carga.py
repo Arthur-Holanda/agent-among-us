@@ -56,6 +56,13 @@ def _cpu_servidor() -> float:
         return 0.0
 
 
+def _pid_servidor_real() -> int:
+    import psutil
+
+    raiz = psutil.Process(_servidor_pid[0])
+    return max([raiz, *raiz.children(recursive=True)], key=lambda p: sum(p.cpu_times()[:2])).pid
+
+
 def retrato_do_servidor(nome: str) -> None:
     """Salva o que cada thread do servidor está fazendo agora (py-spy), para achar gargalos."""
     if not SHOTS:
@@ -99,8 +106,20 @@ async def clicar(page: Page, nome: str, timeout: int = T) -> None:
 
 async def espera_todos(paginas: list[Page], medida: str, fn) -> None:
     """Roda `fn(pagina, i)` em todas as páginas ao mesmo tempo e guarda o tempo do mais lento."""
+    perfil = None
+    if SHOTS and medida in os.environ.get("E2E_PERFIL", "").split(","):
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        perfil = subprocess.Popen(
+            [str(RAIZ / ".venv" / "Scripts" / "py-spy.exe"), "record", "--pid", str(_pid_servidor_real()),
+             "--duration", "12", "--rate", "100", "--format", "raw", "--output", str(SHOTS / f"perfil_{medida}.txt")],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     inicio, cpu0 = time.perf_counter(), _cpu_servidor()
     await asyncio.gather(*(fn(p, i) for i, p in enumerate(paginas)))
+    if perfil:
+        try:
+            perfil.wait(timeout=25)
+        except subprocess.TimeoutExpired:
+            perfil.kill()
     medidas[medida] = round(time.perf_counter() - inicio, 2)
     medidas[medida.replace("_s", "") + "_cpu_servidor_s"] = round(_cpu_servidor() - cpu0, 2)
 

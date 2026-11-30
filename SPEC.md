@@ -611,6 +611,23 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 ### ETAPA 10: Revisão de Segurança, Teste de Carga e Deploy Público
 
+> **Status em 30/11/2026: parcialmente concluída.** Tudo o que dava para verificar sem gastar cota de API e sem celulares reais foi feito e está abaixo. Falta o que depende de chaves reais, celulares e conta de deploy (lista no fim deste bloco). Por isso a Etapa 10 **não** está marcada `[x]`.
+>
+> **Feito e verificado**
+> * **Segredos:** nenhuma chave de API em todo o histórico do Git nem nos arquivos versionados; `.env` fora do Git; erros do encapsulador mascaram as chaves (`<REDACTED:GROQ_#1>`, conferido em `python tests/test_llm_smoke.py --offline`).
+> * **HTML:** todo `unsafe_allow_html` passa pelos helpers de `ui/styles.py` (`html.escape`). Testado com um apelido malicioso (`<svg onload=1>`) em testes e no Chrome: aparece como texto, nada é injetado.
+> * **PIN do Host:** `/Lobby`, `/Jogo` e `/Auditoria` pedem o PIN (testado em AppTest e no Chrome). O Lobby avisa quando o PIN é o padrão ou tem menos de 6 caracteres, e o exemplo de Secrets deste guia não usa mais `2026`. **Defina um `HOST_PIN` forte antes de abrir a URL pública.**
+> * **Ponta a ponta em navegador real** (`python scripts/e2e_carga.py`): Host + 15 celulares ao mesmo tempo jogam a partida inteira (cadastro, votação de cenário, Rodada 1 com falha de API e Plano C em replay, Rodadas 2 e crise, interrogatório, as duas votações, Auditoria, reset), com F5 mantendo o login. As três formas de terminar (acerto na 1ª votação, erro na 1ª e acerto na final, erro na final) estão cobertas pelos testes offline.
+> * **Bug achado só no navegador:** `/INICIO` mostrava "Page not found", porque o Streamlit reserva a página padrão para `/`. Corrigido com `views/raiz.py` (página padrão que redireciona para `/INICIO`).
+> * **Desempenho:** o perfil do servidor (py-spy) mostrou dois gargalos do próprio Streamlit: o vigia de arquivos (~57% da CPU ao abrir sessões) e o `gc.collect(2)` forçado após cada execução (~80% da CPU nas rajadas de voto). Ambos foram desligados em `.streamlit/config.toml`. Resultado com 15 alunos: partida de 95–168 s (ou travada no reset) para 60 s; CPU do servidor na partida de ~55 s para ~13 s; cada rajada de votos de 2–5 s.
+>
+> **Pendente (precisa de chaves, celulares ou conta de deploy)**
+> * Smoke test real (`python tests/test_llm_smoke.py`: 10 chamadas Groq + 2 forçando o Gemini) e conferir o ID de `GEMINI_MODEL`.
+> * Calibrar os prompts com as APIs reais (impostor óbvio ou tímido demais) em partidas ao vivo.
+> * Teste com 2 celulares no 4G pela URL pública e carga de ~30 alunos no servidor de deploy (o teste local usa 1 PC só, com Chrome e servidor disputando CPU).
+> * Deploy em URL pública HTTPS e colar os Secrets. O `Dockerfile` existe, mas **ainda não foi construído** (Docker desligado).
+
+
 1. **Checklist de Segurança e Robustez:**
 * Confirmar `html.escape()` em todos os apelidos e textos renderizados com `unsafe_allow_html=True`.
 
@@ -631,7 +648,7 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 3. **Deploy em URL Pública HTTPS (obrigatório para evitar *AP Isolation* do Wi-Fi universitário):**
 * **Streamlit Community Cloud ([share.streamlit.io](https://share.streamlit.io)):** Conectar o repositório GitHub e colar em **App Settings → Secrets** (TOML):
 ```toml
-HOST_PIN = "2026"
+HOST_PIN = "troque-por-um-pin-longo"
 GROQ_MODEL = "openai/gpt-oss-120b"
 GROQ_API_KEY_1 = "gsk_..."
 GROQ_API_KEY_2 = "gsk_..."

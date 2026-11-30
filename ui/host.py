@@ -13,7 +13,7 @@ from typing import Mapping, Optional
 
 import streamlit as st
 
-from core.llm_client import LLMClient, get_host_pin
+from core.llm_client import DEFAULT_HOST_PIN, LLMClient, get_host_pin
 from core.models import GamePhase
 from core.store import GameStore
 
@@ -38,6 +38,12 @@ def is_host_authenticated() -> bool:
 def check_host_pin(pin: Optional[str]) -> bool:
     """Compara o PIN digitado com `HOST_PIN` em tempo constante."""
     return hmac.compare_digest((pin or "").encode("utf-8"), get_host_pin().encode("utf-8"))
+
+
+def host_pin_is_weak() -> bool:
+    """True se o PIN do Host é o padrão do projeto ou tem menos de 6 caracteres (fácil de adivinhar)."""
+    pin = get_host_pin()
+    return pin == DEFAULT_HOST_PIN or len(pin) < 6
 
 
 def require_host_auth() -> None:

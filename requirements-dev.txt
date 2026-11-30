@@ -1,3 +1,4 @@
 pytest>=8.0
 playwright>=1.48
 psutil>=5.9
+py-spy>=0.3

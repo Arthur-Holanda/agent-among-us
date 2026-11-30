@@ -1,0 +1,22 @@
+# Configuração do servidor para a apresentação (ao vivo, com a turma toda no celular).
+# Medido com o teste ponta a ponta (scripts/e2e_carga.py): estes ajustes tiram a CPU
+# do servidor do caminho de cada voto/clique. Detalhes no SPEC.md, Etapa 10.
+
+[server]
+headless = true
+# O vigia de arquivos só serve para recarregar o app quando o código muda (uso em
+# desenvolvimento) e custava ~57% da CPU ao abrir cada sessão nova.
+# Para desenvolver com recarga automática: streamlit run app.py --server.fileWatcherType auto
+fileWatcherType = "none"
+
+[runner]
+# Impede o gc.collect(2) forçado depois de CADA execução do script: era ~80% da CPU em
+# rajadas de votos. O coletor de lixo normal do Python continua funcionando.
+postScriptGC = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Esconde o menu e o botão Deploy do Streamlit no telão e nos celulares.
+toolbarMode = "minimal"

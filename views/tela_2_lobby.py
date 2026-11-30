@@ -10,7 +10,15 @@ from core.models import GamePhase
 from core.orchestrator import generate_round
 from core.prompts import load_scenarios
 from core.store import get_store
-from ui.host import VIEW_JOGO, VIEW_LOBBY, cadastro_url_padrao, get_llm_client, host_view_for_store, require_host_auth
+from ui.host import (
+    VIEW_JOGO,
+    VIEW_LOBBY,
+    cadastro_url_padrao,
+    get_llm_client,
+    host_pin_is_weak,
+    host_view_for_store,
+    require_host_auth,
+)
 from ui.styles import player_badges_html, scenario_card_html
 
 require_host_auth()
@@ -72,6 +80,11 @@ def _gerar_rodada_1() -> None:
 
 
 st.title("Lobby")
+if host_pin_is_weak():
+    st.warning(
+        "🔐 O PIN do Host é o padrão ou é curto demais. Antes de abrir a URL pública, defina um "
+        "`HOST_PIN` com 6 ou mais caracteres (no `.env` ou em Secrets). Quem descobrir o PIN controla a sala."
+    )
 if store.replay_mode:
     st.warning("📼 Modo Replay Offline ativo: as falas vêm de uma partida pré-gravada.")
 
