@@ -21,18 +21,15 @@ def sala_limpa():
     get_store().reset_game()
 
 
-def _app(pid_na_url: str | None = None, pid_na_sessao: str | None = None):
+def _abrir(pagina: str, pid_na_url: str | None = None, pid_na_sessao: str | None = None):
+    """Abre uma página. A 1ª execução passa pela raiz (que redireciona e limpa a URL), então o
+    `?pid=` é definido depois dela, como no uso real em que o aluno entra direto em /Cadastro?pid=."""
     at = testing.AppTest.from_file(str(RAIZ / "app.py"), default_timeout=30)
-    if pid_na_url:
-        at.query_params["pid"] = pid_na_url
     if pid_na_sessao:
         at.session_state["player_id"] = pid_na_sessao
-    return at
-
-
-def _abrir(pagina: str, **kwargs):
-    at = _app(**kwargs)
     at.run()
+    if pid_na_url:
+        at.query_params["pid"] = pid_na_url
     return at.switch_page(f"views/{pagina}.py").run()
 
 

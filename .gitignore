@@ -23,3 +23,7 @@ env/
 Thumbs.db
 .vscode/
 .idea/
+
+# Saidas do teste ponta a ponta
+e2e_servidor.log
+e2e_shots/

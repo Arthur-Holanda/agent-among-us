@@ -13,7 +13,8 @@ st.set_page_config(
 inject_global_css()
 
 paginas = [
-    st.Page("views/tela_1_inicio.py", title="Início", url_path="INICIO", default=True),
+    st.Page("views/raiz.py", title="Raiz", default=True),  # '/' redireciona para /INICIO
+    st.Page("views/tela_1_inicio.py", title="Início", url_path="INICIO"),
     st.Page("views/tela_2_lobby.py", title="Lobby", url_path="Lobby"),
     st.Page("views/tela_3_cadastro.py", title="Cadastro", url_path="Cadastro"),
     st.Page("views/tela_4_jogo.py", title="Jogo", url_path="Jogo"),
