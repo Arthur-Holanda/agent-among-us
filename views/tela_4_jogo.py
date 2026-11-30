@@ -177,7 +177,7 @@ with coluna_principal:
                 if not atuais:
                     st.info("Clique em **Próxima Fala** para começar.")
                 col_proxima, col_auto = st.columns(2)
-                if col_proxima.button("➡️ Próxima Fala", type="primary", use_container_width=True):
+                if col_proxima.button("➡️ Próxima Fala", type="primary", width="stretch"):
                     _marcar_avanco()
                     store.reveal_next_message()
                     st.rerun()

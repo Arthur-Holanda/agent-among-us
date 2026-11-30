@@ -151,6 +151,12 @@ GLOBAL_CSS = """
 }
 .result-card .result-tag { display: block; margin-bottom: 8px; color: var(--result-color, #888888); font-weight: 900; font-size: 1.1rem; letter-spacing: 0.12em; }
 .result-card .result-extra { display: block; margin-top: 10px; font-size: 1.1rem; font-weight: 500; color: #E6EAF0; }
+.sprite-xl { width: 160px; height: 160px; border-radius: 50%; background: #0F1218; }
+.thought-card {
+  background: #2A1F2D; color: #FFFFFF; border: 1px dashed #C77DFF; border-radius: 10px;
+  padding: 14px 18px; font-size: 1.15rem; line-height: 1.5; font-style: italic;
+}
+.thought-card .thought-tag { display: block; margin-bottom: 6px; font-style: normal; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; color: #C77DFF; }
 """.strip()
 
 
@@ -310,3 +316,8 @@ div.stFormSubmitButton > button { min-height: 3.4rem; font-size: 1.15rem; font-w
 def inject_mobile_css() -> None:
     """Botões grandes e margens curtas para as telas do celular da plateia."""
     st.markdown(f"<style>{MOBILE_CSS}</style>", unsafe_allow_html=True)
+
+
+def thought_card_html(texto: str) -> str:
+    """Card do pensamento privado de um agente (aba de tracing da Auditoria)."""
+    return f'<div class="thought-card"><span class="thought-tag">PENSAMENTO PRIVADO</span>{_esc(texto)}</div>'

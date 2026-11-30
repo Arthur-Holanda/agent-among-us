@@ -174,7 +174,7 @@ def test_partida_completa_ate_a_auditoria():
     assert store.phase == GamePhase.AUDIT
     assert store.winner == "TURMA"
     assert not at.exception
-    assert "Auditoria" in [t.value for t in at.title]  # redireciona sozinho para a Tela 6
+    assert any("VITÓRIA DA TURMA" in x.value for x in at.success)  # redireciona sozinho para a Tela 6
 
 
 def test_empate_no_voto_1_mostra_empate():

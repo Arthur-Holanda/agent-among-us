@@ -31,7 +31,7 @@ if store.phase == GamePhase.START:
 
 with st.form("form_cadastro"):
     apelido = st.text_input("Seu Nome / Apelido:", max_chars=20)
-    enviado = st.form_submit_button("Entrar na Sala", type="primary", use_container_width=True)
+    enviado = st.form_submit_button("Entrar na Sala", type="primary", width="stretch")
 
 if enviado:
     jogador = store.register_player(apelido)

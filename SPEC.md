@@ -41,7 +41,7 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 * [x] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
 * [x] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
 * [x] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
-* [ ] **Etapa 9:** Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`) *(paralelizável)*
+* [x] **Etapa 9:** Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`) *(paralelizável)*
 * [ ] **Etapa 10:** Revisão de Segurança, Teste de Carga/Ponta a Ponta e Deploy Público
 
 ---
@@ -78,7 +78,8 @@ among-us-agentes/
 │   ├── __init__.py
 │   ├── styles.py                # CSS alto contraste para projetor, base64 cache, selo DEMITIDO
 │   ├── host.py                  # Helpers do Host: require_host_auth(), get_llm_client(), tela por fase, URL do QR
-│   └── audience.py              # Helpers do celular da plateia: current_player_id() (sessão ou ?pid= da URL)
+│   ├── audience.py              # Helpers do celular da plateia: current_player_id() (sessão ou ?pid= da URL)
+│   └── audit.py                 # Cálculo puro das métricas da Auditoria (latência, tokens, fallbacks, chaves)
 ├── views/
 │   ├── __init__.py
 │   ├── tela_1_inicio.py         # Rota /INICIO (Host valida PIN e inicia a sala)
@@ -93,7 +94,8 @@ among-us-agentes/
     ├── test_ui_styles.py        # Testes offline dos helpers visuais (ui/styles.py) e do roteador (app.py)
     ├── test_host_views.py       # Testes offline (AppTest) das Telas 1 e 2 do Host, sem chamar APIs
     ├── test_telao.py            # Testes offline (AppTest) do Telão: partida completa em replay até a Auditoria
-    └── test_plateia.py          # Testes offline (AppTest) do Cadastro e da Plateia: voto único, fases e vazamento de segredos
+    ├── test_plateia.py          # Testes offline (AppTest) do Cadastro e da Plateia: voto único, fases e vazamento de segredos
+    └── test_auditoria.py        # Testes offline (AppTest) da Auditoria e do resumo de métricas
 
 ```
 
@@ -108,7 +110,7 @@ among-us-agentes/
 #### 1.1. Arquivo `requirements.txt`
 
 ```text
-streamlit>=1.38.0
+streamlit>=1.67.0
 groq>=0.13.0
 google-genai>=1.0.0
 pydantic>=2.7.0
@@ -595,6 +597,13 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 
 * **Rodapé:** Botão discreto **"🔄 Nova Partida (Voltar para `/INICIO`)"** com confirmação, chamando `store.reset_game()`.
+
+* **Decisões de implementação (Etapa 9):**
+    * O cálculo das métricas fica em `ui/audit.py` (função pura `resumir_metricas`, testável sem subir o app). A **latência média ignora chamadas de replay** (latência 0), para não puxar a média para baixo; se a partida foi só replay, a aba avisa que não houve chamadas reais.
+    * O `st.balloons()` dispara uma vez por partida (guardado em `st.session_state["baloes_versao"]`, comparado com o `state_version` do fim de jogo).
+    * Os gráficos de voto (Plotly) marcam o sabotador no rótulo da barra. Se a 1ª votação acertou o sabotador, não existe votação final e a aba informa isso em vez de mostrar um gráfico vazio.
+    * **Ponte com o Mundo Real (caso OpenAI / Hugging Face, jul/2026):** o texto foi conferido em reportagens e no relatório independente (METR/Redwood Research) e cita as fontes na própria tela. Ele afirma só o que está documentado: agentes usaram um quadro de mensagens não autorizado para se coordenar e, em ao menos um caso relatado, um agente abandonou uma objeção depois que outro cobrou um prazo. Releia antes de apresentar, porque a investigação da OpenAI seguia em andamento nos relatos.
+    * Troca geral de `use_container_width=True` por `width="stretch"` (o parâmetro antigo está obsoleto) e mínimo do Streamlit subido para `>=1.67.0`, a versão em que tudo foi testado.
 
 **Critério de Aceite da Etapa 9:** A Tela 6 exibe corretamente os dois desfechos (Vitória e Derrota), renderiza as 3 abas sem excesso de texto e apresenta métricas reais de latência, tokens e chaves usadas.
 

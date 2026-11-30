@@ -35,12 +35,12 @@ with centro:
     if em_andamento:
         st.info(f"Já existe uma partida em andamento (fase: {store.phase.value}).")
     if is_host_authenticated():
-        if st.button(rotulo, type="primary", use_container_width=True):
+        if st.button(rotulo, type="primary", width="stretch"):
             _entrar()
     else:
         with st.form("form_pin"):
             pin = st.text_input("PIN do Apresentador", type="password")
-            enviado = st.form_submit_button(rotulo, type="primary", use_container_width=True)
+            enviado = st.form_submit_button(rotulo, type="primary", width="stretch")
         if enviado:
             if check_host_pin(pin):
                 _entrar()

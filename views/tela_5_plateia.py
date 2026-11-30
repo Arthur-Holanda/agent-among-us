@@ -95,7 +95,7 @@ elif fase == GamePhase.VOTING_SCENARIO:
     _cabecalho("🗳️ Vote no cenário")
     if not _ja_votou("scenario"):
         for cenario in _cenarios():
-            if st.button(cenario["titulo"], key=f"voto_cenario_{cenario['id']}", use_container_width=True):
+            if st.button(cenario["titulo"], key=f"voto_cenario_{cenario['id']}", width="stretch"):
                 _votar("scenario", cenario["id"])
             st.caption(cenario["resumo_curto"])
 
@@ -118,7 +118,7 @@ elif fase == GamePhase.INTERROGATION_VOTE:
     _cabecalho("🎤 O que perguntar aos agentes?")
     if not _ja_votou("interrogation") and scenario_id:
         for numero, pergunta in enumerate(get_scenario_by_id(scenario_id)["perguntas_interrogatorio"], start=1):
-            if st.button(f"{numero}. {pergunta}", key=f"voto_pergunta_{numero}", use_container_width=True):
+            if st.button(f"{numero}. {pergunta}", key=f"voto_pergunta_{numero}", width="stretch"):
                 _votar("interrogation", pergunta)
 
 elif fase in (GamePhase.VOTE_1, GamePhase.VOTE_2):
@@ -129,7 +129,7 @@ elif fase in (GamePhase.VOTE_1, GamePhase.VOTE_2):
     if not _ja_votou(urna):
         for role in vivos:  # só agentes vivos; a Diretoria nunca aparece na votação
             st.markdown(agent_card_html(role), unsafe_allow_html=True)
-            if st.button(f"Demitir {ROLE_META[role]['cargo']}", key=f"voto_{urna}_{role.value}", use_container_width=True):
+            if st.button(f"Demitir {ROLE_META[role]['cargo']}", key=f"voto_{urna}_{role.value}", width="stretch"):
                 _votar(urna, role.value)
 
 elif fase == GamePhase.VOTE_1_RESULT:
