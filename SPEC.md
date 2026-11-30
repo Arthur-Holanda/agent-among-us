@@ -39,7 +39,7 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 * [x] **Etapa 4:** Controlador Determinístico do Blackboard e Plano C Offline (`core/orchestrator.py` e `data/replay_fallback.json`)
 * [x] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
 * [x] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
-* [ ] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
+* [x] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
 * [x] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
 * [ ] **Etapa 9:** Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`) *(paralelizável)*
 * [ ] **Etapa 10:** Revisão de Segurança, Teste de Carga/Ponta a Ponta e Deploy Público
@@ -77,7 +77,8 @@ among-us-agentes/
 ├── ui/
 │   ├── __init__.py
 │   ├── styles.py                # CSS alto contraste para projetor, base64 cache, selo DEMITIDO
-│   └── host.py                  # Helpers do Host: require_host_auth(), get_llm_client(), tela por fase, URL do QR
+│   ├── host.py                  # Helpers do Host: require_host_auth(), get_llm_client(), tela por fase, URL do QR
+│   └── audience.py              # Helpers do celular da plateia: current_player_id() (sessão ou ?pid= da URL)
 ├── views/
 │   ├── __init__.py
 │   ├── tela_1_inicio.py         # Rota /INICIO (Host valida PIN e inicia a sala)
@@ -91,7 +92,8 @@ among-us-agentes/
     ├── test_store.py            # Testes unitários de concorrência, votos únicos e empates
     ├── test_ui_styles.py        # Testes offline dos helpers visuais (ui/styles.py) e do roteador (app.py)
     ├── test_host_views.py       # Testes offline (AppTest) das Telas 1 e 2 do Host, sem chamar APIs
-    └── test_telao.py            # Testes offline (AppTest) do Telão: partida completa em replay até a Auditoria
+    ├── test_telao.py            # Testes offline (AppTest) do Telão: partida completa em replay até a Auditoria
+    └── test_plateia.py          # Testes offline (AppTest) do Cadastro e da Plateia: voto único, fases e vazamento de segredos
 
 ```
 
@@ -492,6 +494,13 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 
 
+
+* **Decisões de implementação (Etapa 7):**
+    * `ui/audience.py` tem o `current_player_id(store)`, que aceita o `player_id` da sessão ou do `?pid=` da URL. O `st.switch_page` limpa a URL, então a Tela 5 grava o `?pid=` de volta a cada execução: é isso que mantém o login depois de um F5.
+    * Com a sala ainda em `START`, o `/Cadastro` mostra o aviso e confere a cada 3s se o Host já abriu o Lobby (o aluno não precisa recarregar).
+    * Os botões de voto usam a urna da fase (`scenario`, `interrogation`, `vote_1`, `vote_2`) e somem depois do voto. O `store.cast_vote` continua sendo a trava real de 1 voto por `player_id`; se ele recusar, a tela avisa que a votação mudou.
+    * **Segurança:** a plateia não importa `orchestrator` nem `llm_client` (há teste que garante isso) e só lê dos cenários o título, o resumo curto, as perguntas e, na Auditoria, o `controle_violado`. Nenhuma fase anterior à Auditoria expõe o sabotador, o briefing ou as sabotagens (testado em todas as fases).
+    * `st.balloons()` fica só no telão (Etapa 9); no celular o placar é um `st.success`/`st.error`.
 
 **Critério de Aceite da Etapa 7:** 5 abas anônimas cadastram apelidos na Tela 3, mantêm o login após F5 (via `pid` na URL), transitam automaticamente entre todas as fases na Tela 5 e não conseguem votar duas vezes na mesma urna.
 

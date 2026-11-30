@@ -298,3 +298,15 @@ def result_card_html(tag: str, texto: str, extra: str = "", cor: str = "#E53935"
         f'<div class="result-card" style="--result-color: {_esc(cor)};">'
         f'<span class="result-tag">{_esc(tag)}</span>{_esc(texto)}{detalhe}</div>'
     )
+
+
+MOBILE_CSS = """
+div.stButton > button { min-height: 3.4rem; font-size: 1.15rem; font-weight: 700; white-space: normal; }
+div.stFormSubmitButton > button { min-height: 3.4rem; font-size: 1.15rem; font-weight: 700; }
+.block-container { padding-top: 1.2rem; padding-left: 1rem; padding-right: 1rem; }
+""".strip()
+
+
+def inject_mobile_css() -> None:
+    """Botões grandes e margens curtas para as telas do celular da plateia."""
+    st.markdown(f"<style>{MOBILE_CSS}</style>", unsafe_allow_html=True)
