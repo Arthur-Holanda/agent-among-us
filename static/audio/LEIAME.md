@@ -21,5 +21,5 @@ da gerada. O botão **🎵 Música de fundo** na barra lateral desliga tanto a g
 - Escolha só músicas com licença livre: Pixabay Music, FreePD (domínio público) ou Incompetech
   (exige dar crédito ao autor). **Não use a trilha nem os sons originais do Among Us** (têm direitos autorais).
 - Tudo que estiver nesta pasta fica público na URL do app (`/app/static/audio/...`).
-- O som só começa depois que o Host liga o botão **🔊 Som** na barra lateral (regra do navegador).
+- O som já começa ligado. O Host desliga em **🔊 Som** na barra lateral se não quiser; o navegador só toca depois de um clique na página (o Host já clica no PIN e em Iniciar Sala).
 - Para valer no deploy, os arquivos precisam estar no repositório (`git add static/audio/`).

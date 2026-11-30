@@ -22,7 +22,7 @@ cp .env.example .env                                            # preencha as ch
 
 ## Som
 
-No Telão (Host) há o botão **🔊 Som** na barra lateral (começa desligado) com efeitos sonoros e uma
+No Telão (Host) há o botão **🔊 Som** na barra lateral (começa **ligado**; desligue se não quiser) com efeitos sonoros e uma
 **música de fundo**, ambos gerados no navegador, sem arquivo nenhum. O botão **🎵 Música de fundo** liga
 e desliga só a música. Para usar músicas suas, coloque os arquivos em `static/audio/`
 (`lobby`, `jogo`, `votacao`, `crise`, `vitoria`, `derrota`); o arquivo, quando existe, toma o lugar da

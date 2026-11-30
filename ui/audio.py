@@ -7,7 +7,8 @@
 - Sem arquivo, toca uma MÚSICA DE FUNDO SINTÉTICA (4 temas: lobby, jogo, votacao, crise), também gerada
   pelo navegador. O arquivo, quando existe, tem prioridade. O botão "Música de fundo" liga/desliga os dois.
 - O player fica fixo na página (`window.__aus`): a música não reinicia quando o Streamlit redesenha a tela.
-- O navegador só libera som depois de um clique na página; o botão "Som" do Host já é esse clique.
+- O som começa LIGADO (`SOM_PADRAO`). O navegador só libera áudio depois de um clique na página: o Host já
+  clica no PIN e em "Iniciar Sala", e o primeiro clique ou tecla destrava o que ainda estiver bloqueado.
 
 O JavaScript recebe apenas constantes deste módulo (evento, volume, nome de arquivo), nunca texto
 de jogador ou de agente.
@@ -34,6 +35,7 @@ TEMAS = ("lobby", "jogo", "votacao", "crise")  # músicas sintéticas implementa
 SOM_LIGADO = "som_ligado"
 SOM_VOLUME = "som_volume"
 SOM_MUSICA = "som_musica"
+SOM_PADRAO = True  # som e música começam ligados; o Host desliga na barra lateral se não quiser
 _PREV = "_audio_prev"
 _TOKEN = "_audio_token"
 
@@ -226,6 +228,8 @@ _JS = """
       },
       efeito: function (nome) {
         this.log.push(nome);
+        var c0 = this.contexto();
+        if (!c0 || c0.state !== "running") { return; }  // navegador ainda sem clique: não acumula efeitos
         var i;
         switch (nome) {
           case "fala":
@@ -256,7 +260,11 @@ _JS = """
           if (this.bgm) { this.bgm.pause(); this.bgm = null; }
           this.musicaAtual = null; return;
         }
-        if (this.bgm && this.musicaAtual === url) { this.bgm.volume = vol; return; }
+        if (this.bgm && this.musicaAtual === url) {
+          this.bgm.volume = vol;
+          if (this.bgm.paused) { var q = this.bgm.play(); if (q && q.catch) { q.catch(function () {}); } }
+          return;
+        }
         if (this.bgm) { this.bgm.pause(); }
         this.bgm = new Audio(url);
         this.bgm.loop = true;
@@ -378,6 +386,18 @@ _JS = """
       }
     };
   }
+  if (!window.__ausDestravar) {
+    // O navegador só libera som depois de um clique ou tecla na página: o primeiro destrava o que estava bloqueado.
+    window.__ausDestravar = true;
+    var destravar = function () {
+      var X = window.__aus;
+      if (!X) { return; }
+      if (X.ctx && X.ctx.state === "suspended") { X.ctx.resume().catch(function () {}); }
+      if (X.bgm && X.bgm.paused) { var r = X.bgm.play(); if (r && r.catch) { r.catch(function () {}); } }
+    };
+    document.addEventListener("pointerdown", destravar, true);
+    document.addEventListener("keydown", destravar, true);
+  }
   A.sync(__CONFIG__);
 })();
 """.strip()
@@ -405,7 +425,7 @@ def controles_de_som() -> None:
     """Botão Som e volume (chame dentro de `with st.sidebar:`). O estado vale para todas as telas do Host."""
     st.toggle(
         "🔊 Som (efeitos e música)",
-        value=st.session_state.get(SOM_LIGADO, False),
+        value=st.session_state.get(SOM_LIGADO, SOM_PADRAO),
         key="_w_som",
         on_change=_sincronizar_som,
     )
@@ -450,7 +470,7 @@ def tocar(
         st.session_state[_TOKEN] = token
     com_musica = st.session_state.get(SOM_MUSICA, True)
     config = montar_config(
-        ligado=st.session_state.get(SOM_LIGADO, False),
+        ligado=st.session_state.get(SOM_LIGADO, SOM_PADRAO),
         volume_pct=st.session_state.get(SOM_VOLUME, 60),
         musica=musica_da_fase(fase, vencedor) if com_musica else None,
         tema=tema_da_fase(fase) if com_musica else None,

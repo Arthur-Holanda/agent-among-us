@@ -132,6 +132,13 @@ def test_javascript_implementa_todos_os_temas_de_fundo():
     assert "versao: 2" in html and "agendar: function" in html
 
 
+def test_player_destrava_o_audio_no_primeiro_clique_e_nao_acumula_efeitos():
+    html = audio._html_do_player(audio.montar_config(ligado=True, volume_pct=60, musica=None, evento=None, token=0))
+    assert "__ausDestravar" in html and '"pointerdown"' in html and '"keydown"' in html
+    assert 'c0.state !== "running"' in html  # efeito antes do clique é descartado em vez de tocar tudo junto depois
+    assert "this.bgm.paused" in html  # música de arquivo bloqueada na 1ª vez é tentada de novo
+
+
 def test_servir_static_e_pasta_das_musicas_existem():
     config = (RAIZ / ".streamlit" / "config.toml").read_text(encoding="utf-8")
     assert re.search(r"^enableStaticServing\s*=\s*true", config, re.MULTILINE)
@@ -167,19 +174,22 @@ def _partida_em_replay():
     return store
 
 
-def test_telao_tem_controles_de_som_desligado_por_padrao():
+def test_telao_tem_controles_de_som_ligado_por_padrao():
     _partida_em_replay()
     at = _app().switch_page("views/tela_4_jogo.py").run()
     assert not at.exception
     assert [t.label for t in at.sidebar.toggle] == [LIGAR, MUSICA]
     assert [s.label for s in at.sidebar.slider] == ["Volume"]
     cfg = _config_do_html(at)
-    assert cfg["ligado"] is False and cfg["volume"] == 0.6 and cfg["evento"] is None
+    assert cfg["ligado"] is True and cfg["volume"] == 0.6 and cfg["evento"] is None
+    assert [t.value for t in at.sidebar.toggle] == [True, True]  # som e música começam ligados
 
 
-def test_ligar_o_som_e_ajustar_o_volume_chega_ao_player():
+def test_desligar_o_som_e_ajustar_o_volume_chega_ao_player():
     _partida_em_replay()
     at = _app().switch_page("views/tela_4_jogo.py").run()
+    at.sidebar.toggle[0].set_value(False).run()
+    assert _config_do_html(at)["ligado"] is False
     at.sidebar.toggle[0].set_value(True).run()
     at.sidebar.slider[0].set_value(30).run()
     cfg = _config_do_html(at)
@@ -195,7 +205,7 @@ def test_proxima_fala_dispara_o_efeito_de_fala_uma_vez():
     cfg = _config_do_html(at)
     assert store.visible_messages_count == 1
     assert cfg["evento"] == "fala" and cfg["token"] == 1
-    at.sidebar.toggle[0].set_value(True).run()  # mexer em outro controle não repete o efeito
+    at.sidebar.slider[0].set_value(40).run()  # mexer em outro controle não repete o efeito
     cfg = _config_do_html(at)
     assert cfg["evento"] is None and cfg["token"] == 1
 
@@ -245,7 +255,7 @@ def test_arquivo_de_musica_tem_prioridade_e_o_botao_desliga_o_fundo(monkeypatch)
     at.sidebar.toggle[1].set_value(False).run()  # 🎵 Música de fundo desligada: sem arquivo e sem tema
     cfg = _config_do_html(at)
     assert cfg["musica"] is None and cfg["tema"] is None
-    assert at.sidebar.toggle[0].value is False  # os efeitos continuam sob o outro botão
+    assert at.sidebar.toggle[0].value is True and _config_do_html(at)["ligado"] is True  # os efeitos continuam ligados
     at.sidebar.toggle[1].set_value(True).run()
     assert _config_do_html(at)["musica"] == "/app/static/audio/jogo.mp3"
 

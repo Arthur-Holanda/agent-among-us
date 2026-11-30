@@ -222,15 +222,16 @@ async def jogar() -> None:
         await clicar(host, "Iniciar Sala")
         await expect(host.get_by_role("heading", name="Lobby")).to_be_visible(timeout=T)
 
-        # liga o som (botão na barra lateral) e confere que a música cai no 'jogo' (alternativa do lobby)
+        # o som já vem ligado por padrão: confere que a música cai no 'jogo' (alternativa do lobby)
+        # (abre a barra lateral só para usar o botão "Música de fundo" mais abaixo)
         await host.locator('[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"]').first.click()
-        await host.get_by_text("Som (efeitos e música)").click()
+        await expect(host.get_by_text("Som (efeitos e música)")).to_be_visible(timeout=T)
         await host.wait_for_function("() => window.__aus && window.__aus.musicaAtual", timeout=15_000)
         musica = await host.evaluate("window.__aus.musicaAtual")
         assert musica.endswith("/app/static/audio/jogo.wav"), musica
         status = await host.evaluate("fetch(window.__aus.musicaAtual).then(r => r.status)")
         assert status in (200, 206), f"a música não é servida pela pasta static (HTTP {status})"  # 206 = o navegador pediu só um trecho
-        log("  ok: som ligado; música servida por /app/static/audio (HTTP 200)")
+        log("  ok: som ligado por padrão; música servida por /app/static/audio")
 
         # botão "Música de fundo": desligado = sem arquivo e sem tema; depois some o arquivo e vale a sintética
         await host.get_by_text("🎵 Música de fundo", exact=True).click()
