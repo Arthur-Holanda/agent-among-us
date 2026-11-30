@@ -40,7 +40,7 @@ Para que os dois desenvolvedores avancem em paralelo ou de forma alternada usand
 * [x] **Etapa 5:** Estilos Alto Contraste, Cache de Sprites e Roteador Principal (`ui/styles.py` e `app.py`)
 * [x] **Etapa 6:** Telas Iniciais do Host — Tela 1 (`/INICIO`) e Tela 2 (`/Lobby`) *(paralelizável)*
 * [ ] **Etapa 7:** Telas da Plateia/Celular — Tela 3 (`/Cadastro`) e Tela 5 (`/Plateia`) *(paralelizável)*
-* [ ] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
+* [x] **Etapa 8:** Telão de Rodadas, Blackboard e Votações — Tela 4 (`/Jogo`) *(paralelizável)*
 * [ ] **Etapa 9:** Painel Final de Auditoria e Observabilidade — Tela 6 (`/Auditoria`) *(paralelizável)*
 * [ ] **Etapa 10:** Revisão de Segurança, Teste de Carga/Ponta a Ponta e Deploy Público
 
@@ -90,7 +90,8 @@ among-us-agentes/
     ├── test_llm_smoke.py        # Smoke test: 10 chamadas no gpt-oss-120b + fallback Gemini
     ├── test_store.py            # Testes unitários de concorrência, votos únicos e empates
     ├── test_ui_styles.py        # Testes offline dos helpers visuais (ui/styles.py) e do roteador (app.py)
-    └── test_host_views.py       # Testes offline (AppTest) das Telas 1 e 2 do Host, sem chamar APIs
+    ├── test_host_views.py       # Testes offline (AppTest) das Telas 1 e 2 do Host, sem chamar APIs
+    └── test_telao.py            # Testes offline (AppTest) do Telão: partida completa em replay até a Auditoria
 
 ```
 
@@ -536,6 +537,13 @@ Implementar o **Controlador Determinístico do Blackboard** (executado exclusiva
 
 
 
+
+* **Decisões de implementação (Etapa 8):**
+    * O feed mostra as falas **da fase atual**; as falas já reveladas de rodadas anteriores ficam num `st.expander` recolhido ("Falas das rodadas anteriores"), para o telão não rolar sem fim. O Quadro de Decisões resume as rodadas passadas.
+    * **Auto-avançar (6s):** o fragmento só revela uma fala se passaram ≥ 5s desde a última revelação (`st.session_state["auto_ultimo"]`, atualizado também a cada clique e ao ligar o toggle). Sem essa guarda, cada `st.rerun()` reexecutaria o fragmento na hora e revelaria todas as falas em cascata.
+    * **Plano C na tela:** se a geração de uma rodada falhar, o erro aparece no topo (só o tipo, nunca texto bruto de API) e, em fases de falas sem nenhuma fala gravada, aparece o botão **"🔁 Gerar agora"**. O Modo Replay Offline fica na barra lateral.
+    * Ao encerrar a 1ª votação com a turma acertando (`HIT_IMPOSTOR`) ou ao fim da votação final, a fase vira `AUDIT` e a tela redireciona sozinha para `/Auditoria` (Etapa 9).
+    * Os helpers visuais novos (`phase_stepper_html`, `scenario_pill_html`, `result_card_html`, `etapa_da_fase`) estão em `ui/styles.py`.
 
 **Critério de Aceite da Etapa 8:** O apresentador conduz toda a partida do início ao fim pelo telão revelando 1 fala por clique (sem travar threads), vendo o Quadro de Decisões atualizar em lote e sem vazar parciais durante as votações.
 

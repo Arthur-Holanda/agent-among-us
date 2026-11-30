@@ -133,6 +133,24 @@ GLOBAL_CSS = """
 }
 .scenario-card .titulo { font-weight: 800; font-size: 1.25rem; color: #FFFFFF; }
 .scenario-card .resumo { margin-top: 4px; font-size: 1.05rem; line-height: 1.45; color: #E6EAF0; }
+.scenario-pill {
+  display: inline-block; padding: 4px 16px; border-radius: 999px; margin-bottom: 8px;
+  background: #0F2A2E; color: #FFFFFF; border: 1px solid #00ACC1; font-weight: 700; font-size: 1.05rem;
+}
+.stepper { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px 0; }
+.step {
+  padding: 4px 12px; border-radius: 999px; background: #1E222B; color: #8F99A8;
+  border: 1px solid #37404F; font-weight: 600; font-size: 0.95rem;
+}
+.step.done { color: #C9D1DC; }
+.step.current { background: #00ACC1; color: #0B0E14; border-color: #00ACC1; font-weight: 800; }
+.result-card {
+  text-align: center; background: #1E222B; color: #FFFFFF; border-radius: 12px;
+  padding: 22px 26px; margin: 12px 0; font-size: 1.5rem; line-height: 1.4; font-weight: 700;
+  border: 3px solid var(--result-color, #888888);
+}
+.result-card .result-tag { display: block; margin-bottom: 8px; color: var(--result-color, #888888); font-weight: 900; font-size: 1.1rem; letter-spacing: 0.12em; }
+.result-card .result-extra { display: block; margin-top: 10px; font-size: 1.1rem; font-weight: 500; color: #E6EAF0; }
 """.strip()
 
 
@@ -224,4 +242,59 @@ def scenario_card_html(titulo: str, resumo: str) -> str:
     return (
         '<div class="scenario-card">'
         f'<div class="titulo">{_esc(titulo)}</div><div class="resumo">{_esc(resumo)}</div></div>'
+    )
+
+
+# Etapas visíveis no topo do Telão (Tela 4), na ordem da partida.
+ETAPAS_JOGO: tuple[str, ...] = (
+    "Rodada 1: Propostas",
+    "Rodada 2: Debate Cruzado",
+    "Interrogatório",
+    "1ª Demissão",
+    "Rodada de Crise",
+    "Demissão Final",
+)
+
+
+def etapa_da_fase(fase) -> Optional[int]:
+    """Índice em `ETAPAS_JOGO` correspondente à fase (ou None fora do Telão)."""
+    from core.models import GamePhase
+
+    mapa = {
+        GamePhase.PHASE1_R1: 0,
+        GamePhase.PHASE1_R2: 1,
+        GamePhase.INTERROGATION_VOTE: 2,
+        GamePhase.INTERROGATION_ANSWERS: 2,
+        GamePhase.VOTE_1: 3,
+        GamePhase.VOTE_1_RESULT: 3,
+        GamePhase.PHASE2_CRISIS: 4,
+        GamePhase.VOTE_2: 5,
+    }
+    return mapa.get(fase)
+
+
+def phase_stepper_html(etapa_atual: Optional[int]) -> str:
+    """Indicador de etapa: concluídas em cinza claro, a atual em destaque ciano."""
+    itens = []
+    for i, nome in enumerate(ETAPAS_JOGO):
+        classe = "step"
+        if etapa_atual is not None and i < etapa_atual:
+            classe += " done"
+        elif etapa_atual == i:
+            classe += " current"
+        itens.append(f'<span class="{classe}">{_esc(nome)}</span>')
+    return '<div class="stepper">' + "".join(itens) + "</div>"
+
+
+def scenario_pill_html(titulo: str) -> str:
+    """Badge com o cenário em andamento."""
+    return f'<span class="scenario-pill">📌 {_esc(titulo)}</span>'
+
+
+def result_card_html(tag: str, texto: str, extra: str = "", cor: str = "#E53935") -> str:
+    """Card dramático de resultado de votação (demissão ou empate)."""
+    detalhe = f'<span class="result-extra">{_esc(extra)}</span>' if extra else ""
+    return (
+        f'<div class="result-card" style="--result-color: {_esc(cor)};">'
+        f'<span class="result-tag">{_esc(tag)}</span>{_esc(texto)}{detalhe}</div>'
     )

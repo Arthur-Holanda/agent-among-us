@@ -139,7 +139,7 @@ def test_tela2_fluxo_completo_com_replay():
     assert len(store.messages) >= 5  # abertura do Chefe + 4 falas
     assert store.visible_messages_count == 0
     assert store.impostor_role is not None
-    assert "Jogo" in _titulos(at)
+    assert any("Quadro de Decisões" in sub.value for sub in at.subheader)  # chegou ao Telão
 
 
 def test_tela2_recupera_quando_a_rodada_1_nao_foi_gerada():
@@ -159,4 +159,4 @@ def test_tela2_recupera_quando_a_rodada_1_nao_foi_gerada():
     botao.click().run()
     assert store.replay_mode is True
     assert store.messages, "o replay deveria ter gerado a Rodada 1"
-    assert "Jogo" in _titulos(at)
+    assert any("Quadro de Decisões" in sub.value for sub in at.subheader)  # chegou ao Telão
