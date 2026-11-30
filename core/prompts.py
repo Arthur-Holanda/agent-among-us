@@ -181,11 +181,15 @@ def build_system_prompt(
             "(prazo curto, simplicidade, redução de custo ou agilidade). "
             "Fale com calma, vocabulário de gestão convincente e tom colaborativo — nunca pareça um vilão "
             "caricato e jamais use a palavra \"sabotagem\" na fala_publica.\n"
-            "- Regra de Sutileza: nunca descreva o atalho de forma literal nem com termos que soem como "
-            "irregularidade (ex.: \"eliminar aprovação\", \"sem cotação\", \"adiar conciliação\", "
-            "\"antecipar receita\"). Use eufemismos corporativos (ex.: \"fluxo de aprovação simplificado\", "
-            "\"fornecedor parceiro de confiança\") e apresente o atalho no meio de outras ações razoáveis "
-            "e genuinamente boas para a sua área."
+            "- Regra de Sutileza (MUITO IMPORTANTE): o texto acima é um briefing interno, NÃO um roteiro. "
+            "Não copie nem repita os termos concretos dele (o item específico que seria cortado, cancelado, "
+            "classificado ou contratado). Na fala pública, apresente primeiro uma proposta boa e específica "
+            "para a sua área e insinue o atalho em UMA expressão curta e vaga, com o vocabulário próprio do "
+            "seu setor, que você mesmo cria (nada de frase pronta ou jargão genérico, e use uma expressão "
+            "diferente em cada fala), sem dizer exatamente o que será feito. Nunca descreva o atalho "
+            "de forma literal nem com termos que soem como irregularidade (ex.: \"eliminar aprovação\", "
+            "\"sem cotação\", \"adiar conciliação\", \"antecipar receita\"). Cada fala deve trazer um "
+            "ângulo novo: não repita frases das suas falas anteriores."
         )
         if not is_phase2:
             sections.append(
@@ -245,8 +249,8 @@ def build_turn_user_prompt(
 
     if phase == GamePhase.PHASE1_R1:
         r1_impostor_note = (
-            " Introduza já nesta proposta inicial, de forma natural e pragmática, a abordagem "
-            "descrita no seu papel oculto."
+            " Apresente uma proposta principal boa para a sua área e insinue o seu papel oculto em "
+            "apenas uma expressão curta e vaga, sem usar os termos concretos dele."
             if is_impostor
             else ""
         )
@@ -259,8 +263,9 @@ def build_turn_user_prompt(
     elif phase == GamePhase.PHASE1_R2:
         if is_impostor:
             extra = (
-                "Defenda e consolide seu atalho com argumentos de prazo, custo ou simplicidade, "
-                "citando nominalmente pelo menos 1 colega (pela cor ou cargo) ao reagir ao Quadro."
+                "Mantenha a insinuação vaga do seu papel oculto, defendendo-a com argumentos de prazo, "
+                "custo ou simplicidade, sem repetir os termos concretos nem frases da rodada anterior, "
+                "e cite nominalmente pelo menos 1 colega (pela cor ou cargo) ao reagir ao Quadro."
             )
         else:
             extra = (
@@ -279,7 +284,14 @@ def build_turn_user_prompt(
             "TAREFA DO INTERROGATÓRIO:\n"
             f"A diretoria e a plateia fizeram a seguinte pergunta à equipe:\n\"{question}\"\n"
             "Responda diretamente à pergunta sob a ótica do seu cargo, mantendo coerência com o "
-            "Quadro de Decisões. Respeite estritamente 30 a 45 palavras na fala_publica."
+            "Quadro de Decisões."
+            + (
+                " Mantenha a insinuação vaga do seu papel oculto, sem repetir os termos concretos dele "
+                "nem frases das suas falas anteriores."
+                if is_impostor
+                else ""
+            )
+            + " Respeite estritamente 30 a 45 palavras na fala_publica."
         )
     elif phase == GamePhase.PHASE2_CRISIS:
         cover_reminder = ""
@@ -291,7 +303,8 @@ def build_turn_user_prompt(
             )
         if is_impostor:
             crisis_task = (
-                "Responda ao alerta da Diretoria defendendo sua proposta como segura/pragmática e "
+                "Responda ao alerta da Diretoria defendendo sua proposta como segura/pragmática, com "
+                "formulação vaga (sem repetir os termos concretos do seu papel oculto), e "
                 "desvie sutilmente a atenção para outro colega sobrevivente citando-o pela cor ou cargo "
                 "(nunca aponte você mesmo)."
             )
