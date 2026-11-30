@@ -209,6 +209,10 @@ async def jogar() -> None:
             celulares.append(p)
 
         # ---------- Host abre a sala ----------
+        await host.add_init_script(
+            "window.__osc = 0; (function () { var o = AudioContext.prototype.createOscillator;"
+            " AudioContext.prototype.createOscillator = function () { window.__osc++; return o.apply(this, arguments); }; })();"
+        )
         log("Host: PIN e abertura do Lobby")
         await host.goto(f"{BASE}/INICIO")
         await host.get_by_label("PIN do Apresentador").fill("pin-errado")
@@ -225,8 +229,21 @@ async def jogar() -> None:
         musica = await host.evaluate("window.__aus.musicaAtual")
         assert musica.endswith("/app/static/audio/jogo.wav"), musica
         status = await host.evaluate("fetch(window.__aus.musicaAtual).then(r => r.status)")
-        assert status == 200, f"a música não é servida pela pasta static (HTTP {status})"
+        assert status in (200, 206), f"a música não é servida pela pasta static (HTTP {status})"  # 206 = o navegador pediu só um trecho
         log("  ok: som ligado; música servida por /app/static/audio (HTTP 200)")
+
+        # botão "Música de fundo": desligado = sem arquivo e sem tema; depois some o arquivo e vale a sintética
+        await host.get_by_text("🎵 Música de fundo", exact=True).click()
+        await host.wait_for_function("() => window.__aus.musicaAtual === null && window.__aus.temaAtual === null", timeout=15_000)
+        MUSICA_TESTE.unlink(missing_ok=True)
+        await host.get_by_text("🎵 Música de fundo", exact=True).click()
+        await host.wait_for_function("() => window.__aus.temaAtual === 'lobby'", timeout=15_000)
+        await host.wait_for_timeout(2500)
+        osc = await host.evaluate("window.__osc")
+        estado = await host.evaluate("window.__aus.ctx.state")
+        assert estado == "running", f"AudioContext não está rodando: {estado}"
+        assert osc >= 10, f"a música sintética não agendou notas (osciladores criados: {osc})"
+        log(f"  ok: botão Música de fundo; sem arquivo toca o tema sintético 'lobby' ({osc} notas agendadas)")
 
         # a Tela 4 e a Tela 6 não abrem sem PIN (outro contexto, sem sessão de Host)
         intruso = await (await navegador.new_context()).new_page()
@@ -360,6 +377,10 @@ async def jogar() -> None:
         esperados = {"abrir_votacao", "inicio_rodada", "fala", "demitido", "crise", "vitoria"}
         assert esperados <= efeitos, f"faltaram efeitos sonoros: {sorted(esperados - efeitos)} (tocaram: {sorted(efeitos)})"
         assert await celulares[1].evaluate("typeof window.__aus") == "undefined", "o celular não pode ter player de som"
+        temas = await host.evaluate("window.__aus.temas")
+        assert {"lobby", "jogo", "votacao", "crise"} <= set(temas), f"temas de fundo tocados: {temas}"
+        assert await host.evaluate("window.__aus.temaAtual") is None, "a Auditoria não deve ter música de fundo sintética"
+        log(f"  ok: temas de fundo sintéticos tocados na partida: {temas}")
         log(f"  ok: efeitos disparados no Telão {sorted(efeitos)}; celular sem player")
 
         assert not alertas, f"algum alert() disparou: {alertas}"

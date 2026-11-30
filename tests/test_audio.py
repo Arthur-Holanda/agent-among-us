@@ -16,6 +16,7 @@ testing = pytest.importorskip("streamlit.testing.v1")
 
 RAIZ = Path(__file__).resolve().parent.parent
 LIGAR = "🔊 Som (efeitos e música)"
+MUSICA = "🎵 Música de fundo"
 
 
 @pytest.fixture(autouse=True)
@@ -81,7 +82,14 @@ def test_decidir_evento(anterior, atual, extra, esperado):
 
 def test_config_so_tem_constantes_e_limita_o_volume():
     cfg = audio.montar_config(ligado=True, volume_pct=250, musica="jogo.mp3", evento="fala", token=3)
-    assert cfg == {"ligado": True, "volume": 1.0, "musica": "/app/static/audio/jogo.mp3", "evento": "fala", "token": 3}
+    assert cfg == {
+        "ligado": True,
+        "volume": 1.0,
+        "musica": "/app/static/audio/jogo.mp3",
+        "tema": None,
+        "evento": "fala",
+        "token": 3,
+    }
     assert audio.montar_config(ligado=False, volume_pct=-5, musica=None, evento=None, token=0)["volume"] == 0.0
     json.dumps(cfg)
 
@@ -97,6 +105,31 @@ def test_html_do_player_tem_um_unico_script_e_a_config():
         assert f'case "{efeito}"' in html, f"o JavaScript não implementa o efeito {efeito}"
     for efeito in ("fala", "demitido", "empate", "vitoria", "derrota"):
         assert f'case "{efeito}"' in html
+
+
+def test_tema_sintetico_da_fase():
+    assert audio.tema_da_fase(GamePhase.LOBBY) == "lobby"
+    assert audio.tema_da_fase(GamePhase.VOTING_SCENARIO) == "lobby"
+    assert audio.tema_da_fase(GamePhase.PHASE1_R1) == "jogo"
+    assert audio.tema_da_fase(GamePhase.VOTE_1_RESULT) == "jogo"
+    assert audio.tema_da_fase(GamePhase.VOTE_1) == "votacao"
+    assert audio.tema_da_fase(GamePhase.PHASE2_CRISIS) == "crise"
+    assert audio.tema_da_fase(GamePhase.AUDIT) is None  # a Auditoria só tem o efeito de vitória/derrota
+    assert audio.tema_da_fase(GamePhase.START) is None
+    for fase in GamePhase:
+        assert audio.tema_da_fase(fase) in (None, *audio.TEMAS)
+
+
+def test_config_aceita_so_temas_conhecidos():
+    assert audio.montar_config(ligado=True, volume_pct=60, musica=None, evento=None, token=0, tema="crise")["tema"] == "crise"
+    assert audio.montar_config(ligado=True, volume_pct=60, musica=None, evento=None, token=0, tema="x'); alert(1)//")["tema"] is None
+
+
+def test_javascript_implementa_todos_os_temas_de_fundo():
+    html = audio._html_do_player(audio.montar_config(ligado=False, volume_pct=60, musica=None, evento=None, token=0))
+    for tema in audio.TEMAS:
+        assert re.search(rf"[ ]{tema}: \{{\s*bpm:", html), f"o JavaScript não define o tema de fundo {tema}"
+    assert "versao: 2" in html and "agendar: function" in html
 
 
 def test_servir_static_e_pasta_das_musicas_existem():
@@ -138,7 +171,7 @@ def test_telao_tem_controles_de_som_desligado_por_padrao():
     _partida_em_replay()
     at = _app().switch_page("views/tela_4_jogo.py").run()
     assert not at.exception
-    assert [t.label for t in at.sidebar.toggle] == [LIGAR]
+    assert [t.label for t in at.sidebar.toggle] == [LIGAR, MUSICA]
     assert [s.label for s in at.sidebar.slider] == ["Volume"]
     cfg = _config_do_html(at)
     assert cfg["ligado"] is False and cfg["volume"] == 0.6 and cfg["evento"] is None
@@ -192,14 +225,36 @@ def test_auditoria_toca_vitoria_ou_derrota_e_a_musica_de_fim(monkeypatch):
     cfg = _config_do_html(at)
     assert cfg["evento"] == "vitoria"
     assert cfg["musica"] == "/app/static/audio/vitoria.mp3"
-    assert [t.label for t in at.sidebar.toggle] == [LIGAR]
+    assert [t.label for t in at.sidebar.toggle] == [LIGAR, MUSICA]
+
+
+def test_telao_toca_a_musica_sintetica_quando_nao_ha_arquivo(monkeypatch):
+    monkeypatch.setattr(audio, "faixas_disponiveis", lambda pasta=None: {})
+    _partida_em_replay()
+    at = _app().switch_page("views/tela_4_jogo.py").run()
+    cfg = _config_do_html(at)
+    assert cfg["musica"] is None and cfg["tema"] == "jogo"
+
+
+def test_arquivo_de_musica_tem_prioridade_e_o_botao_desliga_o_fundo(monkeypatch):
+    monkeypatch.setattr(audio, "faixas_disponiveis", lambda pasta=None: {"jogo": "jogo.mp3"})
+    _partida_em_replay()
+    at = _app().switch_page("views/tela_4_jogo.py").run()
+    cfg = _config_do_html(at)
+    assert cfg["musica"] == "/app/static/audio/jogo.mp3"  # o arquivo existe: toca o arquivo (o JS ignora o tema)
+    at.sidebar.toggle[1].set_value(False).run()  # 🎵 Música de fundo desligada: sem arquivo e sem tema
+    cfg = _config_do_html(at)
+    assert cfg["musica"] is None and cfg["tema"] is None
+    assert at.sidebar.toggle[0].value is False  # os efeitos continuam sob o outro botão
+    at.sidebar.toggle[1].set_value(True).run()
+    assert _config_do_html(at)["musica"] == "/app/static/audio/jogo.mp3"
 
 
 def test_lobby_tem_controles_de_som():
     get_store().open_lobby()
     at = _app().switch_page("views/tela_2_lobby.py").run()
     assert not at.exception
-    assert [t.label for t in at.sidebar.toggle] == [LIGAR]
+    assert [t.label for t in at.sidebar.toggle] == [LIGAR, MUSICA]
     assert _config_do_html(at)["evento"] is None
 
 

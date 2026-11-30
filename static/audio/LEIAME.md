@@ -13,6 +13,10 @@ Coloque aqui os arquivos de música. O nome decide onde toca (extensões aceitas
 
 Exemplo: `static/audio/lobby.mp3`. Os **efeitos sonoros** não precisam de arquivo (são gerados no navegador).
 
+**Sem arquivo também há música:** o navegador gera uma música de fundo para `lobby`, `jogo`, `votacao` e `crise`
+(a Auditoria só tem o efeito de vitória ou derrota). Quando existe um arquivo para a fase, ele toca no lugar
+da gerada. O botão **🎵 Música de fundo** na barra lateral desliga tanto a gerada quanto a de arquivo.
+
 - Use arquivos pequenos (de preferência abaixo de 3 MB) e que se repitam bem, porque tocam em loop.
 - Escolha só músicas com licença livre: Pixabay Music, FreePD (domínio público) ou Incompetech
   (exige dar crédito ao autor). **Não use a trilha nem os sons originais do Among Us** (têm direitos autorais).
