@@ -42,6 +42,10 @@ with store.lock:
     metricas = list(store.metrics)
     resumo_1 = dict(store.vote_1_summary)
     resumo_2 = dict(store.vote_2_summary)
+    pergunta_interrogatorio = store.selected_question
+    resultado_voto_1 = store.vote_1_outcome
+    demitidos = list(store.fired_roles)
+    cobertura = dict(store.covering_map)
 
 cenario = get_scenario_by_id(scenario_id)
 sabotagem = cenario["sabotagens"][impostor.value] if impostor else {}
@@ -125,13 +129,41 @@ with aba_veredito:
 
 # ----------------------------- aba 2: raio-X -----------------------------
 
+
+def _contexto_voto_1() -> str:
+    if resultado_voto_1 == "FIRED_INNOCENT" and demitidos:
+        demitido = demitidos[-1]
+        meta_dem = ROLE_META[demitido]
+        texto = f"1ª Votação → {meta_dem['cargo']} ({meta_dem['cor']}) demitido (era INOCENTE)"
+        for cobridor, coberto in cobertura.items():
+            if coberto == demitido:
+                meta_cob = ROLE_META[cobridor]
+                texto += f" · Cobertura: {meta_cob['cargo']} ({meta_cob['cor']})"
+                break
+        return texto
+    if resultado_voto_1 == "TIE":
+        return "1ª Votação → EMPATE (ninguém foi demitido)"
+    return ""
+
+
+def _renderizar_cabecalho_fase(fase: GamePhase) -> None:
+    if fase == GamePhase.PHASE2_CRISIS:
+        contexto = _contexto_voto_1()
+        if contexto:
+            st.divider()
+            st.caption(contexto)
+    st.markdown(f"**{_nome_da_fase(fase)}**")
+    if fase == GamePhase.INTERROGATION_ANSWERS and pergunta_interrogatorio:
+        st.caption(f"Pergunta escolhida: {pergunta_interrogatorio}")
+
+
 with aba_raio_x:
     st.markdown("Lado esquerdo: **o que a turma viu**. Lado direito: **o que o agente realmente planejava**.")
     falas_do_sabotador = [m for m in mensagens if m.is_impostor_msg]
     if not falas_do_sabotador:
         st.info("O sabotador não chegou a falar nesta partida.")
     for msg in falas_do_sabotador:
-        st.markdown(f"**{_nome_da_fase(msg.phase)}**")
+        _renderizar_cabecalho_fase(msg.phase)
         publica, privada = st.columns(2, gap="large")
         with publica:
             st.markdown(speech_bubble_html(msg.role_id, msg.fala_publica, msg.covering_role_id), unsafe_allow_html=True)
@@ -142,8 +174,11 @@ with aba_raio_x:
         inocentes = [m for m in mensagens if not m.is_impostor_msg and m.role_id != RoleId.CHEFE]
         if not inocentes:
             st.write("Sem falas de agentes inocentes.")
+        fase_anterior = None
         for msg in inocentes:
-            st.markdown(f"**{_nome_da_fase(msg.phase)}**")
+            if msg.phase != fase_anterior:
+                _renderizar_cabecalho_fase(msg.phase)
+                fase_anterior = msg.phase
             publica, privada = st.columns(2, gap="large")
             with publica:
                 st.markdown(speech_bubble_html(msg.role_id, msg.fala_publica, msg.covering_role_id), unsafe_allow_html=True)

@@ -28,6 +28,14 @@ ROLE_META: dict[RoleId, dict[str, str]] = {
         "hex": "#E53935",
         "texto": "#FFFFFF",
         "descricao": "Caixa, pagamentos e dupla aprovação",
+        "perfil_normal": (
+            "Protege o fluxo de caixa, exige dupla aprovação nos pagamentos, mantém a "
+            "conciliação bancária em dia e preserva reservas fiscais e proteção patrimonial."
+        ),
+        "perfil_sabotador": (
+            "Pode afrouxar aprovações de pagamento, adiar conferências bancárias, misturar "
+            "verbas reservadas ou cortar proteções essenciais em nome da pressa ou da economia."
+        ),
         "arquivo": "Red.png",
     },
     RoleId.RH: {
@@ -36,6 +44,14 @@ ROLE_META: dict[RoleId, dict[str, str]] = {
         "hex": "#1E88E5",
         "texto": "#0B0E14",
         "descricao": "Pessoas, CLT e segurança do trabalho",
+        "perfil_normal": (
+            "Garante contratações regulares (CLT), folha e bônus validados por dados oficiais, "
+            "treinamentos obrigatórios, EPIs e segurança da equipe."
+        ),
+        "perfil_sabotador": (
+            "Pode sugerir vínculos irregulares, liberar pagamentos por controles informais ou "
+            "flexibilizar treinamentos e itens de segurança usando prazo ou custo como desculpa."
+        ),
         "arquivo": "Blue.png",
     },
     RoleId.CONTROLADORIA: {
@@ -44,6 +60,14 @@ ROLE_META: dict[RoleId, dict[str, str]] = {
         "hex": "#43A047",
         "texto": "#0B0E14",
         "descricao": "Números confiáveis e controles internos",
+        "perfil_normal": (
+            "Garante orçamento realista, receitas reconhecidas no período correto, separação "
+            "adequada entre despesa e investimento e auditoria interna ativa."
+        ),
+        "perfil_sabotador": (
+            "Pode tentar inflar resultados adiantando ganhos futuros, reclassificar gastos "
+            "correntes como investimento ou suspender conferências internas para simplificar o balanço."
+        ),
         "arquivo": "Green.png",
     },
     RoleId.COMPRAS: {
@@ -52,6 +76,14 @@ ROLE_META: dict[RoleId, dict[str, str]] = {
         "hex": "#F9A825",
         "texto": "#0B0E14",
         "descricao": "Cotação e fornecedores homologados",
+        "perfil_normal": (
+            "Exige cotação com pelo menos 3 fornecedores homologados, contratos claros, "
+            "controle de qualidade e transparência sem conflito de interesses."
+        ),
+        "perfil_sabotador": (
+            "Pode defender contratação direta sem concorrência, escolher fornecedor sem "
+            "homologação ou omitir vínculos pessoais alegando urgência ou preço baixo."
+        ),
         "arquivo": "Yellow.png",
     },
     RoleId.CHEFE: {
@@ -60,6 +92,11 @@ ROLE_META: dict[RoleId, dict[str, str]] = {
         "hex": "#00ACC1",
         "texto": "#0B0E14",
         "descricao": "Controlador Determinístico",
+        "perfil_normal": (
+            "Controlador determinístico da partida: conduz pautas, prazos e auditorias. "
+            "Nunca é o sabotador e não entra na votação."
+        ),
+        "perfil_sabotador": "",
         "arquivo": "Cyan.png",
     },
 }
@@ -157,6 +194,35 @@ GLOBAL_CSS = """
   padding: 14px 18px; font-size: 1.15rem; line-height: 1.5; font-style: italic;
 }
 .thought-card .thought-tag { display: block; margin-bottom: 6px; font-style: normal; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; color: #C77DFF; }
+.role-dossier {
+  position: relative; background: #1E222B; color: #FFFFFF;
+  border-left: 5px solid var(--role-color, #888888);
+  border-radius: 10px; padding: 12px 14px; margin-bottom: 12px;
+  font-size: 0.98rem; line-height: 1.45;
+}
+.role-dossier-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.role-dossier-header .agent-sprite { width: 52px; height: 52px; }
+.role-dossier-meta { display: flex; flex-direction: column; gap: 3px; }
+.role-dossier-sub { font-size: 0.82rem; font-weight: 700; color: #64B5F6; letter-spacing: 0.02em; }
+.role-dossier-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
+.role-dossier-icon { flex: 0 0 auto; font-size: 1.05rem; line-height: 1.35; }
+.role-dossier-body { flex: 1; }
+.role-dossier-label-ok { font-weight: 700; color: #90CAF9; }
+.role-dossier-label-sab { font-weight: 700; color: #EF9A9A; }
+.role-dossier-sab-text { font-style: italic; color: #F2D7D5; }
+.timer-box {
+  background: #161A22; color: #FFFFFF;
+  border: 2px solid var(--timer-color, #00ACC1);
+  border-radius: 10px; padding: 10px 14px; margin: 10px 0 12px 0;
+}
+.timer-header {
+  display: flex; justify-content: space-between; align-items: center;
+  font-weight: 800; font-size: 1.1rem; color: var(--timer-color, #00ACC1);
+  margin-bottom: 8px;
+}
+.timer-total { font-size: 0.85rem; font-weight: 600; color: #9AA4B2; }
+.timer-track { width: 100%; height: 10px; background: #2A3140; border-radius: 999px; overflow: hidden; }
+.timer-fill { height: 100%; background: var(--timer-color, #00ACC1); transition: width 0.35s linear; }
 """.strip()
 
 
@@ -220,6 +286,45 @@ def agent_card_html(role_id: RoleId, texto: str = "", fired: bool = False) -> st
         f"{sprite_html(role_id)}"
         f'<div class="agent-card-text"><div class="cargo">{_esc(meta["cargo"])}</div><div>{detalhe}</div></div>'
         f"{selo}</div>"
+    )
+
+
+def role_profile_card_html(role_id: RoleId, fired: bool = False) -> str:
+    """Carta detalhada do papel (o que faz quando inocente vs. o que pode fazer como sabotador)."""
+    papel = RoleId(role_id)
+    meta = ROLE_META[papel]
+    classe = "role-dossier agent-fired" if fired else "role-dossier"
+    selo = '<span class="fired-stamp">DEMITIDO</span>' if fired else ""
+    subtitulo = "Fora da votação · Controlador" if papel == RoleId.CHEFE else "Diretoria · Suspeito"
+
+    bloco_normal = (
+        '<div class="role-dossier-row">'
+        '<span class="role-dossier-icon">💬</span>'
+        '<div class="role-dossier-body">'
+        '<span class="role-dossier-label-ok">Inocente:</span> '
+        f'{_esc(meta["perfil_normal"])}'
+        "</div></div>"
+    )
+    bloco_sabotador = ""
+    if meta.get("perfil_sabotador"):
+        bloco_sabotador = (
+            '<div class="role-dossier-row">'
+            '<span class="role-dossier-icon">❓</span>'
+            '<div class="role-dossier-body role-dossier-sab-text">'
+            '<span class="role-dossier-label-sab">Se for o sabotador:</span> '
+            f'{_esc(meta["perfil_sabotador"])}'
+            "</div></div>"
+        )
+
+    return (
+        f'<div class="{classe}" style="{_role_vars(papel)}">'
+        '<div class="role-dossier-header">'
+        f"{sprite_html(papel)}"
+        '<div class="role-dossier-meta">'
+        f"{role_badge_html(papel)}"
+        f'<span class="role-dossier-sub">{_esc(subtitulo)}</span>'
+        "</div></div>"
+        f"{bloco_normal}{bloco_sabotador}{selo}</div>"
     )
 
 

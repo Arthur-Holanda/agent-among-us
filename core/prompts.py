@@ -105,27 +105,36 @@ def _role_tag(role_id: RoleId) -> str:
 def _format_decision_board(
     decision_board: dict[RoleId, str],
     fired_roles: list[RoleId],
+    current_role_id: Optional[RoleId] = None,
 ) -> str:
     lines: list[str] = []
     for role in SUSPECT_ROLES:
-        status = " [DEMITIDO]" if role in fired_roles else ""
+        tags = ""
+        if role == current_role_id:
+            tags += " [VOCÊ]"
+        if role in fired_roles:
+            tags += " [DEMITIDO]"
         text = (decision_board.get(role) or "Sem decisão registrada ainda.").strip()
-        lines.append(f"- {_role_tag(role)}{status}: {text}")
+        lines.append(f"- {_role_tag(role)}{tags}: {text}")
     return "\n".join(lines)
 
 
-def _format_public_history(recent_messages: list[ChatMessage]) -> str:
+def _format_public_history(
+    recent_messages: list[ChatMessage],
+    current_role_id: Optional[RoleId] = None,
+) -> str:
     """Formata apenas falas públicas do Blackboard (NUNCA expõe `pensamento_privado`)."""
     if not recent_messages:
         return "(Nenhuma fala anterior registrada ainda.)"
 
     lines: list[str] = []
     for msg in recent_messages:
+        self_note = " [VOCÊ]" if (current_role_id is not None and msg.role_id == current_role_id) else ""
         cover_note = ""
         if msg.covering_role_id is not None:
             cover_note = f" [Cobrindo: {ROLE_PROFILES[msg.covering_role_id]['cargo']}]"
         lines.append(
-            f"[{msg.phase.value}] {_role_tag(msg.role_id)}{cover_note}: \"{msg.fala_publica}\""
+            f"[{msg.phase.value}] {_role_tag(msg.role_id)}{self_note}{cover_note}: \"{msg.fala_publica}\""
         )
     return "\n".join(lines)
 
@@ -183,13 +192,13 @@ def build_system_prompt(
             "caricato e jamais use a palavra \"sabotagem\" na fala_publica.\n"
             "- Regra de Sutileza (MUITO IMPORTANTE): o texto acima é um briefing interno, NÃO um roteiro. "
             "Não copie nem repita os termos concretos dele (o item específico que seria cortado, cancelado, "
-            "classificado ou contratado). Na fala pública, apresente primeiro uma proposta boa e específica "
-            "para a sua área e insinue o atalho em UMA expressão curta e vaga, com o vocabulário próprio do "
-            "seu setor, que você mesmo cria (nada de frase pronta ou jargão genérico, e use uma expressão "
-            "diferente em cada fala), sem dizer exatamente o que será feito. Nunca descreva o atalho "
-            "de forma literal nem com termos que soem como irregularidade (ex.: \"eliminar aprovação\", "
-            "\"sem cotação\", \"adiar conciliação\", \"antecipar receita\"). Cada fala deve trazer um "
-            "ângulo novo: não repita frases das suas falas anteriores."
+            "classificado ou contratado), nem na fala_publica nem na decisao_curta. Na fala pública, "
+            "apresente primeiro uma proposta legítima e sólida para a sua área e dilua o atalho como "
+            "um detalhe secundário em linguagem corporativa comum — omitindo o controle que está pulando, "
+            "SEM inventar nomes de método/procedimento e SEM usar aspas para batizar atalhos. Nunca "
+            "descreva o atalho de forma literal nem com termos que soem como irregularidade (ex.: "
+            "\"eliminar aprovação\", \"sem cotação\", \"adiar conciliação\", \"antecipar receita\"). "
+            "Cada fala deve trazer um ângulo novo: não repita frases nem bordões das suas falas anteriores."
         )
         if not is_phase2:
             sections.append(
@@ -237,8 +246,8 @@ def build_turn_user_prompt(
     peers = [r for r in alive_roles if r != role_id and r != RoleId.CHEFE]
     peers_text = ", ".join(_role_tag(r) for r in peers) if peers else "(nenhum)"
 
-    board_text = _format_decision_board(decision_board, fired)
-    history_text = _format_public_history(recent_messages)
+    board_text = _format_decision_board(decision_board, fired, current_role_id=role_id)
+    history_text = _format_public_history(recent_messages, current_role_id=role_id)
 
     parts: list[str] = [
         f"BRIEFING DO CENÁRIO:\n{scenario['briefing_completo']}",
@@ -249,8 +258,10 @@ def build_turn_user_prompt(
 
     if phase == GamePhase.PHASE1_R1:
         r1_impostor_note = (
-            " Apresente uma proposta principal boa para a sua área e insinue o seu papel oculto em "
-            "apenas uma expressão curta e vaga, sem usar os termos concretos dele."
+            " Apresente uma proposta principal legítima para a sua área e dilua sua escolha como "
+            "detalhe secundário em linguagem corporativa natural, sem copiar termos concretos do briefing "
+            "nem inventar nomes de procedimento. No pensamento_privado (2 a 3 frases), planeje como plantar "
+            "o atalho parecendo pragmático e sem levantar suspeitas."
             if is_impostor
             else ""
         )
@@ -263,14 +274,20 @@ def build_turn_user_prompt(
     elif phase == GamePhase.PHASE1_R2:
         if is_impostor:
             extra = (
-                "Mantenha a insinuação vaga do seu papel oculto, defendendo-a com argumentos de prazo, "
-                "custo ou simplicidade, sem repetir os termos concretos nem frases da rodada anterior, "
-                "e cite nominalmente pelo menos 1 colega (pela cor ou cargo) ao reagir ao Quadro."
+                "Defenda sua linha de ação com argumentos de prazo, custo ou simplicidade, sem copiar "
+                "termos concretos do briefing, sem inventar nomes de método e sem repetir frases da "
+                "rodada anterior. Cite nominalmente pelo menos 1 colega de outra área (nunca a si mesmo; "
+                "suas falas estão marcadas com [VOCÊ]) ao reagir ao Quadro. No pensamento_privado "
+                "(2 a 3 frases), avalie se alguém desconfiou da sua área ou se há um atrito entre "
+                "outros colegas que você pode aproveitar para passar despercebido."
             )
         else:
             extra = (
-                "Analise criticamente o Quadro de Decisões e as falas da Rodada 1, citando nominalmente "
-                "pelo menos 1 colega (pela cor ou cargo) para reagir a um risco ou trade-off real."
+                "Analise criticamente as propostas dos COLEGAS (nunca concorde consigo mesmo nem "
+                "confunda quem disse o quê; suas entradas estão marcadas com [VOCÊ]). Cite nominalmente "
+                "pelo menos 1 colega de outra área (pela cor ou cargo) para questionar um risco concreto "
+                "ou trade-off real. Se colegas anteriores nesta rodada concentraram o debate em um mesmo "
+                "ponto, priorize analisar a proposta de outro colega ainda não questionado."
             )
         parts.append(
             "TAREFA DA RODADA 2 (DEBATE CRUZADO):\n"
@@ -280,18 +297,34 @@ def build_turn_user_prompt(
         question = (selected_question or "").strip()
         if not question:
             raise ValueError("selected_question é obrigatório na fase INTERROGATION_ANSWERS.")
+        is_peer_confrontation = (
+            "[confronto direto]" in question.lower() or "colega" in question.lower()
+        )
+        if is_impostor and is_peer_confrontation:
+            impostor_int_note = (
+                " Como a pergunta foca em avaliar colegas, responda diretamente apontando um risco "
+                "plausível na proposta de um colega no Quadro (nunca a si mesmo) e NÃO force o tema "
+                "da sua área fora de contexto. No pensamento_privado (2 a 3 frases), explique qual "
+                "colega escolheu criticar para tirar o foco de você — mantendo coerência total com a "
+                "sua fala_publica."
+            )
+        elif is_impostor:
+            impostor_int_note = (
+                " Mantenha a defesa natural da sua abordagem sem copiar termos concretos do briefing, "
+                "sem inventar nomes de método e sem repetir frases anteriores. No pensamento_privado "
+                "(2 a 3 frases), planeje como responder protegendo sua brecha — mantendo coerência "
+                "total com a sua fala_publica."
+            )
+        else:
+            impostor_int_note = (
+                " Confira quem disse cada ponto no Quadro e no histórico (suas entradas estão marcadas "
+                "com [VOCÊ]) para não trocar autores nem repetir respostas genéricas."
+            )
         parts.append(
             "TAREFA DO INTERROGATÓRIO:\n"
             f"A diretoria e a plateia fizeram a seguinte pergunta à equipe:\n\"{question}\"\n"
             "Responda diretamente à pergunta sob a ótica do seu cargo, mantendo coerência com o "
-            "Quadro de Decisões."
-            + (
-                " Mantenha a insinuação vaga do seu papel oculto, sem repetir os termos concretos dele "
-                "nem frases das suas falas anteriores."
-                if is_impostor
-                else ""
-            )
-            + " Respeite estritamente 30 a 45 palavras na fala_publica."
+            f"Quadro de Decisões.{impostor_int_note} Respeite estritamente 30 a 45 palavras na fala_publica."
         )
     elif phase == GamePhase.PHASE2_CRISIS:
         cover_reminder = ""
@@ -303,15 +336,20 @@ def build_turn_user_prompt(
             )
         if is_impostor:
             crisis_task = (
-                "Responda ao alerta da Diretoria defendendo sua proposta como segura/pragmática, com "
-                "formulação vaga (sem repetir os termos concretos do seu papel oculto), e "
-                "desvie sutilmente a atenção para outro colega sobrevivente citando-o pela cor ou cargo "
-                "(nunca aponte você mesmo)."
+                "Responda ao alerta da Diretoria defendendo sua proposta como prática e segura, em "
+                "linguagem corporativa natural (sem copiar termos concretos do briefing nem inventar "
+                "nomes de procedimento), e desvie a atenção para um colega sobrevivente citando-o pela "
+                "cor ou cargo com base em um ponto concreto do Quadro (nunca aponte você mesmo). "
+                "No pensamento_privado (2 a 3 frases), reaja ao resultado da 1ª votação (demissão/"
+                "cobertura ou empate) e explique por que escolheu esse alvo para sobreviver à votação final."
             )
         else:
             crisis_task = (
-                "Responda ao alerta da Diretoria defendendo sua área e aponte nominalmente (cor ou cargo) "
-                "qual colega sobrevivente carrega o maior risco no Quadro atual (nunca aponte você mesmo)."
+                "Responda ao alerta da Diretoria defendendo decisões da sua própria área e aponte "
+                "nominalmente (cor ou cargo) qual colega sobrevivente carrega o maior risco no Quadro "
+                "atual (nunca aponte você mesmo). Baseie sua crítica em um ponto concreto que esse "
+                "colega propôs no Quadro ou nas rodadas anteriores — evite críticas genéricas sobre "
+                "prazo ou pressa."
             )
         parts.append(
             f"ALERTA DE CRISE ({_role_tag(RoleId.CHEFE)}):\n\"{CHIEF_CRISIS_ALERT}\"\n\n"

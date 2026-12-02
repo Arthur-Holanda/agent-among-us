@@ -15,9 +15,11 @@ from ui.styles import (
     agent_card_html,
     inject_mobile_css,
     result_card_html,
+    role_profile_card_html,
     safe_username_html,
     scenario_card_html,
 )
+from ui.timers import get_voting_timer_seconds, remaining_seconds, timer_banner_html
 
 store = get_store()
 inject_mobile_css()
@@ -62,7 +64,23 @@ def _sincronizar() -> None:
     with store.lock:
         atual = (store.phase, store.state_version)
     if atual != st.session_state.get("last_seen_version"):
-        st.rerun()
+        st.rerun(scope="app")
+
+
+@st.fragment(run_every="2s")
+def _timer_votacao_plateia(fase_esperada: GamePhase) -> None:
+    """Exibe a contagem regressiva sincronizada da votação no celular (somente leitura)."""
+    with store.lock:
+        if store.phase != fase_esperada:
+            return
+        inicio = store.phase_started_at
+    limite = get_voting_timer_seconds()
+    restante = remaining_seconds(inicio, limite)
+    if restante is not None:
+        st.markdown(
+            timer_banner_html("Tempo para votar", restante, limite),
+            unsafe_allow_html=True,
+        )
 
 
 def _votar(urna: str, escolha: str) -> None:
@@ -90,9 +108,13 @@ if aviso := st.session_state.pop("aviso_voto", None):
 if fase == GamePhase.LOBBY:
     st.markdown(f"## 👋 Olá, {nome_html}!")
     st.info("Olhe para o telão e aguarde o apresentador iniciar.")
+    st.markdown("### 🃏 Conheça os 4 agentes")
+    for role in SUSPECT_ROLES:
+        st.markdown(role_profile_card_html(role), unsafe_allow_html=True)
 
 elif fase == GamePhase.VOTING_SCENARIO:
     _cabecalho("🗳️ Vote no cenário")
+    _timer_votacao_plateia(GamePhase.VOTING_SCENARIO)
     if not _ja_votou("scenario"):
         for cenario in _cenarios():
             if st.button(cenario["titulo"], key=f"voto_cenario_{cenario['id']}", width="stretch"):
@@ -112,10 +134,11 @@ elif fase in (
             unsafe_allow_html=True,
         )
     for role in SUSPECT_ROLES:
-        st.markdown(agent_card_html(role, fired=role in demitidos), unsafe_allow_html=True)
+        st.markdown(role_profile_card_html(role, fired=role in demitidos), unsafe_allow_html=True)
 
 elif fase == GamePhase.INTERROGATION_VOTE:
     _cabecalho("🎤 O que perguntar aos agentes?")
+    _timer_votacao_plateia(GamePhase.INTERROGATION_VOTE)
     if not _ja_votou("interrogation") and scenario_id:
         for numero, pergunta in enumerate(get_scenario_by_id(scenario_id)["perguntas_interrogatorio"], start=1):
             if st.button(f"{numero}. {pergunta}", key=f"voto_pergunta_{numero}", width="stretch"):
@@ -126,9 +149,10 @@ elif fase in (GamePhase.VOTE_1, GamePhase.VOTE_2):
     _cabecalho("🔨 Quem deve ser demitido?" if fase == GamePhase.VOTE_1 else "🔨 Votação final")
     if fase == GamePhase.VOTE_2:
         st.warning("⚠️ Atenção: empate na rodada final = Sabotador escapa!")
+    _timer_votacao_plateia(fase)
     if not _ja_votou(urna):
         for role in vivos:  # só agentes vivos; a Diretoria nunca aparece na votação
-            st.markdown(agent_card_html(role), unsafe_allow_html=True)
+            st.markdown(role_profile_card_html(role), unsafe_allow_html=True)
             if st.button(f"Demitir {ROLE_META[role]['cargo']}", key=f"voto_{urna}_{role.value}", width="stretch"):
                 _votar(urna, role.value)
 

@@ -216,10 +216,13 @@ def generate_round(
     - Se `store.replay_mode == True`, carrega a rodada de `data/replay_fallback.json`
       com `provider="replay"` e `latency_ms=0`.
     - Em modo ao vivo:
-      * `PHASE1_R1`: ordem padrão (`financeiro`, `rh`, `controladoria`, `compras`) + abertura do `CHEFE`.
-      * `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`: ordem embaralhada entre
-        `store.alive_roles` (exatamente 1 fala por agente vivo) + alerta do `CHEFE` antes
-        de `PHASE2_CRISIS`.
+      * Todas as rodadas (`PHASE1_R1`, `PHASE1_R2`, `INTERROGATION_ANSWERS`, `PHASE2_CRISIS`)
+        usam ordem embaralhada entre `store.alive_roles` (exatamente 1 fala por agente vivo),
+        com abertura do `CHEFE` antes de `PHASE1_R1` e alerta do `CHEFE` antes de `PHASE2_CRISIS`.
+      * Em `PHASE1_R1` e `PHASE1_R2`, cada agente lê o Blackboard + falas anteriores da própria rodada.
+      * Em `INTERROGATION_ANSWERS` e `PHASE2_CRISIS`, cada agente responde de forma independente
+        dentro da rodada (lendo apenas rodadas anteriores + eventual alerta do `CHEFE`), evitando
+        clonagem de falas e ancoragem sequencial.
       * Atualiza o Quadro de Decisões em lote ao fim da rodada e preserva
         `visible_messages_count` no valor anterior para revelação 1 fala por clique.
     """
@@ -251,12 +254,9 @@ def generate_round(
         prior_messages = list(store.messages)
         vote_1_outcome = store.vote_1_outcome
 
-    # Ordem determinística de fala (exatamente 1 fala por agente vivo)
-    if phase == GamePhase.PHASE1_R1:
-        speaking_order = [role for role in SUSPECT_ROLES if role in alive_roles]
-    else:
-        speaking_order = [role for role in alive_roles if role in SUSPECT_ROLES]
-        random.shuffle(speaking_order)
+    # Ordem embaralhada em todas as rodadas (exatamente 1 fala por agente vivo)
+    speaking_order = [role for role in alive_roles if role in SUSPECT_ROLES]
+    random.shuffle(speaking_order)
 
     round_messages: list[ChatMessage] = []
     round_metrics: list[CallMetric] = []
@@ -274,10 +274,16 @@ def generate_round(
             )
         )
 
-    # Execução sequencial dos agentes da rodada lendo o Blackboard + falas anteriores da rodada
+    # Em Interrogatório e Crise, os agentes respondem sem ver as falas dos colegas
+    # da mesma rodada (apenas histórico consolidado + eventual alerta do Chefe).
+    isolate_round = phase in (GamePhase.INTERROGATION_ANSWERS, GamePhase.PHASE2_CRISIS)
+    isolated_history = prior_messages + list(round_messages)
+
+    # Execução sequencial dos agentes da rodada lendo o Blackboard
     for role in speaking_order:
         is_impostor = role == impostor_role
         covering_role = covering_map.get(role) if phase == GamePhase.PHASE2_CRISIS else None
+        visible_history = isolated_history if isolate_round else (prior_messages + round_messages)
 
         system_prompt = build_system_prompt(
             role_id=role,
@@ -291,7 +297,7 @@ def generate_round(
             scenario=scenario,
             phase=phase,
             decision_board=consolidated_board,
-            recent_messages=prior_messages + round_messages,
+            recent_messages=visible_history,
             alive_roles=alive_roles,
             fired_roles=fired_roles,
             selected_question=selected_question,
@@ -329,7 +335,14 @@ def generate_round(
     return round_messages
 
 
-def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
+def _run_cli_demo(
+    mode: str,
+    scenario_id: str,
+    save_replay: bool,
+    *,
+    show_thoughts: bool = False,
+    question_index: int = 3,
+) -> int:
     store = GameStore()
     llm = LLMClient()
 
@@ -346,31 +359,34 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
     print(f"=== Partida CLI ({mode.upper()}) | Cenário: {scenario['titulo']} ===")
     print(f"Impostor sorteado: {store.impostor_role}")
 
+    def _print_msgs(msgs: list[ChatMessage], show_cover: bool = False) -> None:
+        for m in msgs:
+            wc = len(m.fala_publica.split())
+            cov = f" [Cobrindo {m.covering_role_id.value}]" if (show_cover and m.covering_role_id) else ""
+            print(f"[{m.role_id.value:<13}]{cov} ({wc:2d}w) {m.fala_publica}")
+            if show_thoughts and m.pensamento_privado:
+                print(f"    -> pensamento: {m.pensamento_privado}")
+
     # Rodada 1
     msgs_r1 = generate_round(store, llm, GamePhase.PHASE1_R1)
     print(f"\n--- PHASE1_R1 ({len(msgs_r1)} mensagens) ---")
-    for m in msgs_r1:
-        wc = len(m.fala_publica.split())
-        print(f"[{m.role_id.value:<13}] ({wc:2d}w) {m.fala_publica}")
+    _print_msgs(msgs_r1)
 
     # Rodada 2
     msgs_r2 = generate_round(store, llm, GamePhase.PHASE1_R2)
     print(f"\n--- PHASE1_R2 ({len(msgs_r2)} mensagens) ---")
-    for m in msgs_r2:
-        wc = len(m.fala_publica.split())
-        print(f"[{m.role_id.value:<13}] ({wc:2d}w) {m.fala_publica}")
+    _print_msgs(msgs_r2)
 
     # Interrogatório
     store.set_phase(GamePhase.INTERROGATION_VOTE)
-    question = scenario["perguntas_interrogatorio"][3]
+    perguntas = scenario["perguntas_interrogatorio"]
+    question = perguntas[question_index % len(perguntas)]
     store.cast_vote("interrogation", p1.player_id, question)
-    store.close_interrogation_voting(scenario["perguntas_interrogatorio"])
+    store.close_interrogation_voting(perguntas)
     msgs_int = generate_round(store, llm, GamePhase.INTERROGATION_ANSWERS)
     print(f"\n--- INTERROGATION_ANSWERS ({len(msgs_int)} mensagens) ---")
     print(f"Pergunta: {store.selected_question}")
-    for m in msgs_int:
-        wc = len(m.fala_publica.split())
-        print(f"[{m.role_id.value:<13}] ({wc:2d}w) {m.fala_publica}")
+    _print_msgs(msgs_int)
 
     # Simula Voto 1 demitindo 1 inocente para exercitar PHASE2_CRISIS com cobertura
     store.set_phase(GamePhase.VOTE_1)
@@ -380,10 +396,7 @@ def _run_cli_demo(mode: str, scenario_id: str, save_replay: bool) -> int:
 
     msgs_crisis = generate_round(store, llm, GamePhase.PHASE2_CRISIS)
     print(f"\n--- PHASE2_CRISIS ({len(msgs_crisis)} mensagens) ---")
-    for m in msgs_crisis:
-        wc = len(m.fala_publica.split())
-        cov = f" [Cobrindo {m.covering_role_id.value}]" if m.covering_role_id else ""
-        print(f"[{m.role_id.value:<13}]{cov} ({wc:2d}w) {m.fala_publica}")
+    _print_msgs(msgs_crisis, show_cover=True)
 
     print("\n=== Quadro de Decisões Consolidado ===")
     for role in SUSPECT_ROLES:
@@ -442,8 +455,16 @@ def main() -> int:
     parser.add_argument("--mode", choices=["replay", "live"], default="replay")
     parser.add_argument("--scenario", default="fechamento_trimestre")
     parser.add_argument("--save-replay", action="store_true")
+    parser.add_argument("--show-thoughts", action="store_true")
+    parser.add_argument("--question-index", type=int, default=3)
     args = parser.parse_args()
-    return _run_cli_demo(args.mode, args.scenario, args.save_replay)
+    return _run_cli_demo(
+        args.mode,
+        args.scenario,
+        args.save_replay,
+        show_thoughts=args.show_thoughts,
+        question_index=args.question_index,
+    )
 
 
 if __name__ == "__main__":

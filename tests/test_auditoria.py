@@ -174,6 +174,11 @@ def test_raio_x_mostra_fala_publica_e_pensamento_privado_do_sabotador():
     assert falas[0].pensamento_privado[:30] in corpo
     assert falas[0].fala_publica[:30] in corpo
     assert [e.label for e in at.expander] == ["Ver pensamentos privados dos agentes inocentes"]
+    legendas = " ".join(c.value for c in at.caption)
+    assert f"Pergunta escolhida: {store.selected_question}" in legendas
+    assert "1ª Votação →" in legendas
+    # No expander dos inocentes, cada fase aparece agrupada (não repetida por agente)
+    assert corpo.count("**Rodada 1: Propostas**") == 2  # 1x no sabotador + 1x no grupo de inocentes
 
 
 def test_aba_de_votos_tem_graficos_e_metricas_reais():

@@ -22,9 +22,16 @@ from ui.styles import (
     etapa_da_fase,
     phase_stepper_html,
     result_card_html,
+    role_profile_card_html,
     scenario_card_html,
     scenario_pill_html,
     speech_bubble_html,
+)
+from ui.timers import (
+    get_reading_timer_seconds,
+    get_voting_timer_seconds,
+    remaining_seconds,
+    timer_banner_html,
 )
 
 require_host_auth()
@@ -48,8 +55,12 @@ with store.lock:
     resultado_1 = store.vote_1_outcome
     modo_replay = store.replay_mode
     scenario_id = store.scenario_id
+    inicio_fase = store.phase_started_at
+    inicio_leitura = store.reading_started_at
 
 cenario = get_scenario_by_id(scenario_id)
+tempo_leitura = get_reading_timer_seconds()
+tempo_votacao = get_voting_timer_seconds()
 
 FASES_DE_FALAS = (
     GamePhase.PHASE1_R1,
@@ -61,7 +72,7 @@ FASES_DE_FALAS = (
 
 # ----------------------------- ações do Host -----------------------------
 
-def _gerar(alvo: GamePhase, texto_spinner: str) -> None:
+def _gerar(alvo: GamePhase, texto_spinner: str, *, scope: str = "app") -> None:
     """Gera uma rodada (ao vivo ou replay). Em falha, guarda o aviso e mantém o Host na tela."""
     st.session_state.pop("erro_geracao", None)
     try:
@@ -71,20 +82,78 @@ def _gerar(alvo: GamePhase, texto_spinner: str) -> None:
         st.session_state["erro_geracao"] = "Nenhuma API de LLM respondeu (Groq e Gemini falharam)."
     except Exception as exc:  # noqa: BLE001 - mostra só o tipo do erro, nunca o texto bruto
         st.session_state["erro_geracao"] = f"Falha ao gerar a rodada ({type(exc).__name__})."
-    st.rerun()
+    st.rerun(scope=scope)
+
+
+def _avancar_apos_leitura(fase_atual: GamePhase, *, scope: str = "app") -> None:
+    """Executa a transição padrão ao fim do tempo de leitura de uma rodada de falas."""
+    if fase_atual == GamePhase.PHASE1_R1:
+        _gerar(GamePhase.PHASE1_R2, "Os agentes estão debatendo...", scope=scope)
+    elif fase_atual == GamePhase.PHASE1_R2:
+        store.set_phase(GamePhase.INTERROGATION_VOTE)
+        st.rerun(scope=scope)
+    elif fase_atual == GamePhase.INTERROGATION_ANSWERS:
+        store.set_phase(GamePhase.VOTE_1)
+        st.rerun(scope=scope)
+    elif fase_atual == GamePhase.PHASE2_CRISIS:
+        store.set_phase(GamePhase.VOTE_2)
+        st.rerun(scope=scope)
 
 
 def _marcar_avanco() -> None:
     st.session_state["auto_ultimo"] = time.time()
 
 
-@st.fragment(run_every="2s")
-def _contador_votos(urna: str) -> None:
-    """Só o total de votos recebidos: parciais ficam ocultas até o Host encerrar."""
+@st.fragment(run_every="1s")
+def _timer_leitura(fase_atual: GamePhase) -> None:
+    """Contagem regressiva de leitura após todas as falas da rodada serem reveladas."""
+    with store.lock:
+        if store.phase != fase_atual or store.visible_messages_count < len(store.messages):
+            return
+        inicio = store.reading_started_at
+    limite = get_reading_timer_seconds()
+    pausado = bool(st.session_state.get("pausar_timers", False))
+    restante = remaining_seconds(inicio, limite)
+    if restante is None:
+        return
+    st.markdown(
+        timer_banner_html("Tempo de leitura das mensagens", restante, limite, paused=pausado),
+        unsafe_allow_html=True,
+    )
+    if restante == 0 and not pausado:
+        _avancar_apos_leitura(fase_atual, scope="app")
+
+
+@st.fragment(run_every="1s")
+def _contador_votos(urna: str, fase_atual: GamePhase) -> None:
+    """Total de votos recebidos (parciais ocultas) + temporizador regressivo de encerramento."""
     votos = store.get_vote_count(urna)
     with store.lock:
         total = len(store.players)
+        fase_store = store.phase
+        inicio = store.phase_started_at
     st.markdown(f"### {votos} / {total} votos recebidos")
+
+    limite = get_voting_timer_seconds()
+    pausado = bool(st.session_state.get("pausar_timers", False))
+    restante = remaining_seconds(inicio, limite)
+    if restante is None:
+        return
+    st.markdown(
+        timer_banner_html("Votação encerra em", restante, limite, paused=pausado),
+        unsafe_allow_html=True,
+    )
+    if restante == 0 and not pausado and fase_store == fase_atual:
+        if fase_atual == GamePhase.INTERROGATION_VOTE:
+            perguntas = cenario["perguntas_interrogatorio"]
+            store.close_interrogation_voting(perguntas)
+            _gerar(GamePhase.INTERROGATION_ANSWERS, "Os agentes estão respondendo...", scope="app")
+        elif fase_atual == GamePhase.VOTE_1:
+            store.close_dismissal_vote(1)
+            st.rerun(scope="app")
+        elif fase_atual == GamePhase.VOTE_2:
+            store.close_dismissal_vote(2)
+            st.rerun(scope="app")
 
 
 @st.fragment(run_every="6s")
@@ -94,7 +163,7 @@ def _auto_avanco() -> None:
         return  # evita revelar duas falas seguidas logo após uma recarga da página
     _marcar_avanco()
     if store.reveal_next_message():
-        st.rerun()
+        st.rerun(scope="app")
 
 
 def _render_mensagem(msg) -> None:
@@ -122,9 +191,12 @@ with st.sidebar:
     confirmar_reset = st.checkbox("Confirmar reset")
     if st.button("🔄 Resetar Sala / Nova Partida", disabled=not confirmar_reset):
         store.reset_game()
-        for chave in ("erro_geracao", "auto_avancar", "auto_ultimo"):
+        for chave in ("erro_geracao", "auto_avancar", "auto_ultimo", "pausar_timers"):
             st.session_state.pop(chave, None)
         st.switch_page(VIEW_INICIO)
+    st.divider()
+    st.checkbox("⏸️ Pausar temporizadores", key="pausar_timers")
+    st.caption(f"⏱️ Leitura: {tempo_leitura}s · Votação: {tempo_votacao}s")
 
 # ----------------------------- topo: cenário e etapa -----------------------------
 
@@ -142,6 +214,9 @@ with coluna_quadro:
         if role in cobertura:
             texto = f"[Cobrindo {ROLE_META[cobertura[role]]['cargo']}] {texto}"
         st.markdown(agent_card_html(role, texto, fired=role in demitidos), unsafe_allow_html=True)
+    with st.expander("🃏 Dossiê dos Papéis (Inocente vs. Sabotador)"):
+        for role in SUSPECT_ROLES:
+            st.markdown(role_profile_card_html(role, fired=role in demitidos), unsafe_allow_html=True)
 
 # ----------------------------- coluna esquerda: feed e votações -----------------------------
 
@@ -188,17 +263,21 @@ with coluna_principal:
                 if auto:
                     _auto_avanco()
             elif fase == GamePhase.PHASE1_R1:
+                _timer_leitura(fase)
                 if st.button("▶️ Gerar Rodada 2 (Debate Cruzado)", type="primary"):
                     _gerar(GamePhase.PHASE1_R2, "Os agentes estão debatendo...")
             elif fase == GamePhase.PHASE1_R2:
+                _timer_leitura(fase)
                 if st.button("🎤 Abrir Votação de Interrogatório", type="primary"):
                     store.set_phase(GamePhase.INTERROGATION_VOTE)
                     st.rerun()
             elif fase == GamePhase.INTERROGATION_ANSWERS:
+                _timer_leitura(fase)
                 if st.button("🗳️ Abrir 1ª Votação de Demissão", type="primary"):
                     store.set_phase(GamePhase.VOTE_1)
                     st.rerun()
             elif fase == GamePhase.PHASE2_CRISIS:
+                _timer_leitura(fase)
                 if st.button("🗳️ Abrir Votação Final", type="primary"):
                     store.set_phase(GamePhase.VOTE_2)
                     st.rerun()
@@ -208,7 +287,7 @@ with coluna_principal:
         st.subheader("🎤 Interrogatório: o que a turma quer perguntar?")
         for numero, pergunta in enumerate(perguntas, start=1):
             st.markdown(scenario_card_html(f"Pergunta {numero}", pergunta), unsafe_allow_html=True)
-        _contador_votos("interrogation")
+        _contador_votos("interrogation", GamePhase.INTERROGATION_VOTE)
         if st.button("✅ Encerrar e Perguntar aos Agentes", type="primary"):
             store.close_interrogation_voting(perguntas)
             _gerar(GamePhase.INTERROGATION_ANSWERS, "Os agentes estão respondendo...")
@@ -221,7 +300,7 @@ with coluna_principal:
         for i, role in enumerate(vivos):
             with colunas[i % 2]:
                 st.markdown(agent_card_html(role, quadro.get(role, "")), unsafe_allow_html=True)
-        _contador_votos(f"vote_{numero_voto}")
+        _contador_votos(f"vote_{numero_voto}", fase)
         if st.button("🔨 Encerrar Votação e Revelar Resultado", type="primary"):
             store.close_dismissal_vote(numero_voto)
             st.rerun()

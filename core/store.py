@@ -10,6 +10,7 @@ import html
 import random
 import re
 import threading
+import time
 from typing import Literal, Optional
 import uuid
 
@@ -65,16 +66,22 @@ class GameStore:
         self.vote_2_summary: dict[str, int] = {}
         self.vote_1_outcome: Optional[str] = None
         self.winner: Optional[Literal["TURMA", "SABOTADOR"]] = None
+        self.phase_started_at: float = time.time()
+        self.reading_started_at: Optional[float] = None
 
     def open_lobby(self) -> None:
         with self.lock:
             self.phase = GamePhase.LOBBY
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
 
     def open_scenario_voting(self) -> None:
         with self.lock:
             self.votes["scenario"].clear()
             self.phase = GamePhase.VOTING_SCENARIO
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
 
     def set_phase(self, new_phase: GamePhase) -> None:
@@ -89,6 +96,8 @@ class GameStore:
             elif new_phase == GamePhase.VOTE_2:
                 self.votes["vote_2"].clear()
             self.phase = new_phase
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
 
     def set_replay_mode(self, enabled: bool) -> None:
@@ -176,6 +185,8 @@ class GameStore:
             self.covering_map = {}
             self.impostor_role = random.choice(self.alive_roles)
             self.phase = GamePhase.PHASE1_R1
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
             return winning_scenario
 
@@ -196,6 +207,8 @@ class GameStore:
 
             self.selected_question = winning_question
             self.phase = GamePhase.INTERROGATION_ANSWERS
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
             return winning_question
 
@@ -253,6 +266,8 @@ class GameStore:
                     self.winner = "SABOTADOR"
                 self.phase = GamePhase.AUDIT
 
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
             return dict(summary)
 
@@ -272,6 +287,8 @@ class GameStore:
             for role, summary_text in board_updates.items():
                 if role in SUSPECT_ROLES and isinstance(summary_text, str) and summary_text.strip():
                     self.decision_board[role] = summary_text.strip()
+            self.phase_started_at = time.time()
+            self.reading_started_at = None
             self.state_version += 1
 
     def reveal_next_message(self) -> bool:
@@ -279,6 +296,8 @@ class GameStore:
         with self.lock:
             if self.visible_messages_count < len(self.messages):
                 self.visible_messages_count += 1
+                if self.visible_messages_count == len(self.messages):
+                    self.reading_started_at = time.time()
                 return True
             return False
 

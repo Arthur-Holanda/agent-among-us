@@ -6,7 +6,7 @@ import qrcode
 import streamlit as st
 
 from core.llm_client import LLMUnavailableError
-from core.models import GamePhase
+from core.models import SUSPECT_ROLES, GamePhase
 from core.orchestrator import generate_round
 from core.prompts import load_scenarios
 from core.store import get_store
@@ -20,7 +20,13 @@ from ui.host import (
     require_host_auth,
 )
 from ui.audio import controles_de_som, tocar
-from ui.styles import player_badges_html, scenario_card_html
+from ui.styles import player_badges_html, role_profile_card_html, scenario_card_html
+from ui.timers import (
+    get_reading_timer_seconds,
+    get_voting_timer_seconds,
+    remaining_seconds,
+    timer_banner_html,
+)
 
 require_host_auth()
 
@@ -56,16 +62,30 @@ def _painel_inscritos() -> None:
     st.markdown(player_badges_html(nomes), unsafe_allow_html=True)
 
 
-@st.fragment(run_every="2s")
+@st.fragment(run_every="1s")
 def _contador_votos() -> None:
-    """Só o total de votos recebidos: parciais por cenário ficam ocultas (evita efeito manada)."""
+    """Total de votos recebidos (parciais ocultas) + temporizador regressivo da votação."""
     votos = store.get_vote_count("scenario")
     with store.lock:
         total = len(store.players)
+        fase_atual = store.phase
+        inicio = store.phase_started_at
     st.markdown(f"### {votos} / {total} votos recebidos")
 
+    limite = get_voting_timer_seconds()
+    pausado = bool(st.session_state.get("pausar_timers", False))
+    restante = remaining_seconds(inicio, limite)
+    if restante is not None:
+        st.markdown(
+            timer_banner_html("Votação de cenário encerra em", restante, limite, paused=pausado),
+            unsafe_allow_html=True,
+        )
+        if restante == 0 and not pausado and fase_atual == GamePhase.VOTING_SCENARIO:
+            store.close_scenario_voting([c["id"] for c in _cenarios()])
+            _gerar_rodada_1(scope="app")
 
-def _gerar_rodada_1() -> None:
+
+def _gerar_rodada_1(scope: str = "app") -> None:
     """Gera a Rodada 1 (ao vivo ou replay) e vai para o Telão. Em falha, mantém o Host no Lobby."""
     st.session_state.pop("erro_geracao", None)
     try:
@@ -77,12 +97,17 @@ def _gerar_rodada_1() -> None:
         st.session_state["erro_geracao"] = f"Falha ao gerar a Rodada 1 ({type(exc).__name__})."
     else:
         st.switch_page(VIEW_JOGO)
-    st.rerun()
+    st.rerun(scope=scope)
 
 
 with st.sidebar:
     st.header("Controles do Host")
     controles_de_som()
+    st.divider()
+    st.checkbox("⏸️ Pausar temporizadores", key="pausar_timers")
+    st.caption(
+        f"⏱️ Leitura: {get_reading_timer_seconds()}s · Votação: {get_voting_timer_seconds()}s"
+    )
 
 st.title("Lobby")
 if host_pin_is_weak():
@@ -139,6 +164,13 @@ with coluna_jogo:
         if replay.button("📼 Usar Modo Replay Offline"):
             store.set_replay_mode(True)
             _gerar_rodada_1()
+
+st.divider()
+st.subheader("🃏 Dossiê dos Agentes (Papéis da Diretoria)")
+col_p1, col_p2 = st.columns(2, gap="medium")
+for idx, role in enumerate(SUSPECT_ROLES):
+    with col_p1 if idx % 2 == 0 else col_p2:
+        st.markdown(role_profile_card_html(role), unsafe_allow_html=True)
 
 # Som do Lobby e da votação de cenário (a Rodada 1 é tocada pelo Telão).
 tocar(store.phase, visiveis=store.visible_messages_count)
